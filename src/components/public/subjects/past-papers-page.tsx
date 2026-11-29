@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { ROUTES } from "@/constants";
 import { usePastPaperArchive } from "@/hooks";
 import { normalizeAccessBadge, tierBadgeClass, tierLabel } from "@/lib/access-tier";
+import { formatPaperCodeLabel, groupPastPapersBySession } from "@/lib/past-paper-sort";
 import type { ApiError } from "@/types";
 import type { PastPaper } from "@/types/past-paper.types";
 import { cn } from "@/utils";
@@ -75,6 +76,11 @@ export function PastPapersPage({ programSlug }: Props) {
   const activeBlock = useMemo(() => {
     return years.find((b) => b.year === activeYear) ?? null;
   }, [years, activeYear]);
+
+  const sessionGroups = useMemo(() => {
+    if (!activeBlock) return [];
+    return groupPastPapersBySession(activeBlock.papers);
+  }, [activeBlock]);
 
   const breadcrumbs = useSubjectBreadcrumbs({
     programSlug,
@@ -206,57 +212,71 @@ export function PastPapersPage({ programSlug }: Props) {
             </Button>
           </div>
         ) : activeBlock ? (
-          <section key={activeBlock.year} className="space-y-4">
+          <section key={activeBlock.year} className="space-y-6">
             <div className="flex items-center justify-between">
               <h3 className="text-3xl font-extrabold tracking-tight text-primary sm:text-4xl md:text-5xl">
                 {activeBlock.year}
               </h3>
             </div>
-            <div className="space-y-3">
-              {activeBlock.papers.map((paper) => {
-                const locked = Boolean(paper.locked);
-                const badge = normalizeAccessBadge(paper.accessTier);
-                const viewHref = ROUTES.subjectPastPaper(programSlug, paper.slug);
-
-                return (
-                  <div
-                    key={paper.id}
-                    className={cn(
-                      "flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card px-5 py-4 transition-colors",
-                      !locked && "hover:border-primary/30 hover:bg-primary-muted/20",
-                      locked && "opacity-95"
-                    )}
-                  >
-                    {locked ? (
-                      <div className="min-w-0 flex-1">
-                        <PaperMeta paper={paper} badge={badge} />
-                      </div>
-                    ) : (
-                      <Link href={viewHref} className="min-w-0 flex-1 outline-none">
-                        <PaperMeta paper={paper} badge={badge} />
-                      </Link>
-                    )}
-                    <div className="flex flex-wrap gap-2">
-                      {locked ? (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          className="border-[#d4a017]/50 text-[#9a3412]"
-                          onClick={() => openUnlock(paper)}
-                        >
-                          <Lock className="h-3.5 w-3.5" aria-hidden />
-                          Unlock
-                        </Button>
-                      ) : (
-                        <Button asChild size="sm">
-                          <Link href={viewHref}>View questions</Link>
-                        </Button>
-                      )}
-                    </div>
+            <div className="space-y-8">
+              {sessionGroups.map((group) => (
+                <div key={group.session} className="space-y-3">
+                  <div className="flex items-center justify-between border-b border-border/80 pb-2">
+                    <h4 className="text-lg font-bold tracking-tight text-foreground sm:text-xl">
+                      {group.session}
+                    </h4>
+                    <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
+                      {group.papers.length} paper{group.papers.length === 1 ? "" : "s"}
+                    </span>
                   </div>
-                );
-              })}
+                  <div className="space-y-3">
+                    {group.papers.map((paper) => {
+                      const locked = Boolean(paper.locked);
+                      const badge = normalizeAccessBadge(paper.accessTier);
+                      const viewHref = ROUTES.subjectPastPaper(programSlug, paper.slug);
+
+                      return (
+                        <div
+                          key={paper.id}
+                          className={cn(
+                            "flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card px-5 py-4 transition-colors",
+                            !locked && "hover:border-primary/30 hover:bg-primary-muted/20",
+                            locked && "opacity-95"
+                          )}
+                        >
+                          {locked ? (
+                            <div className="min-w-0 flex-1">
+                              <PaperMeta paper={paper} badge={badge} />
+                            </div>
+                          ) : (
+                            <Link href={viewHref} className="min-w-0 flex-1 outline-none">
+                              <PaperMeta paper={paper} badge={badge} />
+                            </Link>
+                          )}
+                          <div className="flex flex-wrap gap-2">
+                            {locked ? (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="border-[#d4a017]/50 text-[#9a3412]"
+                                onClick={() => openUnlock(paper)}
+                              >
+                                <Lock className="h-3.5 w-3.5" aria-hidden />
+                                Unlock
+                              </Button>
+                            ) : (
+                              <Button asChild size="sm">
+                                <Link href={viewHref}>View questions</Link>
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
             </div>
           </section>
         ) : null}
@@ -288,12 +308,18 @@ function PaperMeta({
   paper: PastPaper;
   badge: ReturnType<typeof normalizeAccessBadge>;
 }) {
-  const displayTitle = formatPaperDisplayTitle(paper);
+  const displayTitle = (paper.title || "").trim() || formatPaperDisplayTitle(paper);
+  const paperLabel = formatPaperCodeLabel(paper.paperCode);
 
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
         <p className="text-base font-semibold text-foreground">{displayTitle}</p>
+        {paperLabel && !displayTitle.toLowerCase().includes(paperLabel.toLowerCase()) ? (
+          <span className="rounded-md bg-primary-muted px-1.5 py-0.5 text-[10px] font-bold uppercase text-primary">
+            {paperLabel}
+          </span>
+        ) : null}
         <span
           className={cn(
             "rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase text-white",

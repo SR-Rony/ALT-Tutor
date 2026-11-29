@@ -8,6 +8,7 @@ import { PageHeader, PageLoader } from "@/components/shared";
 import { ROUTES } from "@/constants";
 import { useTeacherPastPapers, useTeacherSubjectsTree } from "@/hooks";
 import { normalizeAccessBadge, tierLabel } from "@/lib/access-tier";
+import { comparePastPapers } from "@/lib/past-paper-sort";
 import type { ApiError } from "@/types";
 import { cn } from "@/utils";
 
@@ -46,7 +47,9 @@ export function TeacherPastPapersPage() {
       if (!map.has(paper.year)) map.set(paper.year, []);
       map.get(paper.year)!.push(paper);
     }
-    return [...map.entries()].sort((a, b) => b[0] - a[0]);
+    return [...map.entries()]
+      .sort((a, b) => b[0] - a[0])
+      .map(([yr, yearPapers]) => [yr, [...yearPapers].sort(comparePastPapers)] as const);
   }, [papers]);
 
   if (treeLoading && programs.length === 0) {

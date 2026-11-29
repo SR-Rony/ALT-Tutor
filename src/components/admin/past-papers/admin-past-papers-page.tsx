@@ -50,6 +50,7 @@ import {
   useUpdatePastPaper,
 } from "@/hooks";
 import { normalizeAccessBadge, tierLabel } from "@/lib/access-tier";
+import { groupPastPapersBySession } from "@/lib/past-paper-sort";
 import { questionTitle } from "@/lib/question-title";
 import { richTextToPlain } from "@/lib/rich-text";
 import { slugify } from "@/lib/slugify";
@@ -612,7 +613,12 @@ export function AdminPastPapersPage({
       if (!map.has(paper.year)) map.set(paper.year, []);
       map.get(paper.year)!.push(paper);
     }
-    return [...map.entries()].sort((a, b) => b[0] - a[0]);
+    return [...map.entries()]
+      .sort((a, b) => b[0] - a[0])
+      .map(([yr, yearPapers]) => ({
+        year: yr,
+        sessions: groupPastPapersBySession(yearPapers),
+      }));
   }, [filteredPapers]);
 
   const stats = useMemo(() => {
@@ -1247,13 +1253,23 @@ export function AdminPastPapersPage({
             </div>
           ) : (
             <div className="space-y-6">
-              {papersByYear.map(([yr, yearPapers]) => (
-                <div key={yr}>
-                  <h3 className="mb-2 text-sm font-bold uppercase tracking-wide text-muted-foreground">
+              {papersByYear.map(({ year: yr, sessions }) => (
+                <div key={yr} className="space-y-4">
+                  <h3 className="text-sm font-bold uppercase tracking-wide text-muted-foreground">
                     {yr}
                   </h3>
-                  <div className="space-y-3">
-                    {yearPapers.map((item) => {
+                  {sessions.map((sessionGroup) => (
+                    <div key={`${yr}-${sessionGroup.session}`} className="space-y-2.5">
+                      <div className="flex items-center justify-between border-b border-border/70 pb-1.5">
+                        <h4 className="text-xs font-bold uppercase tracking-wide text-foreground">
+                          {sessionGroup.session}
+                        </h4>
+                        <span className="text-[11px] font-medium text-muted-foreground">
+                          {sessionGroup.papers.length} paper{sessionGroup.papers.length === 1 ? "" : "s"}
+                        </span>
+                      </div>
+                      <div className="space-y-3">
+                        {sessionGroup.papers.map((item) => {
                       const itemQuestions: PickerQuestionRow[] =
                         item.questions && item.questions.length > 0
                           ? item.questions.map((q) =>
@@ -1638,7 +1654,9 @@ export function AdminPastPapersPage({
                       </div>
                     );
                   })}
-                  </div>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               ))}
             </div>
