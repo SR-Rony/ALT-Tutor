@@ -3,13 +3,16 @@
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  CheckCircle2,
   ExternalLink,
   FileCheck2,
   Loader2,
   PenLine,
   RefreshCw,
+  Search,
   Trash2,
   Upload,
+  XCircle,
 } from "lucide-react";
 import { AdminIconAction } from "@/components/admin/shared/admin-icon-action";
 import { OnlineScriptMarkerModal } from "./online-script-marker-modal";
@@ -33,6 +36,7 @@ import type { WrittenPracticeSubmission } from "@/types/practice-exam.types";
 import { cn } from "@/utils";
 
 type StatusFilter = "PENDING" | "GRADED" | "ALL";
+type SubmissionMode = "WRITTEN" | "MCQ";
 
 /** Matches the backend cap on checked-script files per attempt. */
 const MAX_MARKED_FILES = 10;
@@ -551,7 +555,9 @@ export function AdminPracticeExamMarkingPage() {
   const [categoryId, setCategoryId] = useState("");
   const [subjectId, setSubjectId] = useState("");
   const [programId, setProgramId] = useState("");
+  const [submissionMode, setSubmissionMode] = useState<SubmissionMode>("WRITTEN");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("PENDING");
+  const [mcqSearch, setMcqSearch] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
 
   const effectiveCategoryId = categoryId || subjectsTree[0]?.id || "";
@@ -565,7 +571,24 @@ export function AdminPracticeExamMarkingPage() {
   const effectiveProgramId = programId || programs[0]?.id || "";
 
   const { data = [], isLoading, error, refetch, isFetching } =
-    useAdminWrittenPracticeSubmissions(effectiveProgramId || undefined, statusFilter);
+    useAdminWrittenPracticeSubmissions(
+      effectiveProgramId || undefined,
+      submissionMode === "MCQ" ? "ALL" : statusFilter,
+      submissionMode
+    );
+
+  const visibleSubmissions = useMemo(() => {
+    if (submissionMode !== "MCQ") return data;
+    const q = mcqSearch.trim().toLowerCase();
+    if (!q) return data;
+    return data.filter(
+      (item) =>
+        item.student.name.toLowerCase().includes(q) ||
+        (item.student.phone ?? "").toLowerCase().includes(q) ||
+        (item.student.email ?? "").toLowerCase().includes(q) ||
+        item.template.title.toLowerCase().includes(q)
+    );
+  }, [data, submissionMode, mcqSearch]);
 
   return (
     <div className="space-y-6">
@@ -573,8 +596,12 @@ export function AdminPracticeExamMarkingPage() {
         <div className="border-b border-border px-5 py-6">
           <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
             <PageHeader
-              title="Written Marking"
-              description="Review uploaded answer scripts, award marks, upload the checked script, and publish results to students."
+              title={submissionMode === "MCQ" ? "MCQ Exam Records" : "Written Marking"}
+              description={
+                submissionMode === "MCQ"
+                  ? "View all student MCQ practice exam attempts, scores, and completion timestamps."
+                  : "Review uploaded answer scripts, award marks, upload the checked script, and publish results to students."
+              }
               className="mb-0"
             />
             <div className="flex flex-wrap gap-2">
@@ -655,31 +682,71 @@ export function AdminPracticeExamMarkingPage() {
             </label>
           </div>
 
-          <div className="mt-4 flex flex-wrap gap-2">
-            {(
-              [
-                ["PENDING", "Awaiting marks"],
-                ["GRADED", "Published"],
-                ["ALL", "All"],
-              ] as const
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => {
-                  setStatusFilter(id);
-                  setOpenId(null);
-                }}
-                className={cn(
-                  "rounded-full border px-3 py-1 text-xs font-semibold transition",
-                  statusFilter === id
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-border bg-card text-muted-foreground hover:text-foreground"
-                )}
-              >
-                {label}
-              </button>
-            ))}
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex rounded-xl border border-border bg-muted/40 p-1">
+              {(
+                [
+                  ["WRITTEN", "Written Marking"],
+                  ["MCQ", "MCQ Exam Records"],
+                ] as const
+              ).map(([mode, label]) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => {
+                    setSubmissionMode(mode);
+                    setOpenId(null);
+                  }}
+                  className={cn(
+                    "rounded-lg px-3 py-1.5 text-xs font-semibold transition",
+                    submissionMode === mode
+                      ? "bg-card text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {submissionMode === "WRITTEN" ? (
+              <div className="flex flex-wrap gap-2">
+                {(
+                  [
+                    ["PENDING", "Awaiting marks"],
+                    ["GRADED", "Published"],
+                    ["ALL", "All"],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => {
+                      setStatusFilter(id);
+                      setOpenId(null);
+                    }}
+                    className={cn(
+                      "rounded-full border px-3 py-1 text-xs font-semibold transition",
+                      statusFilter === id
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-border bg-card text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="relative w-full sm:w-64">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={mcqSearch}
+                  onChange={(e) => setMcqSearch(e.target.value)}
+                  placeholder="Search student or exam..."
+                  className="h-9 pl-8 text-xs"
+                />
+              </div>
+            )}
           </div>
         </div>
 
@@ -691,15 +758,74 @@ export function AdminPracticeExamMarkingPage() {
           ) : null}
 
           {isLoading ? (
-            <PageLoader label="Loading written submissions..." />
-          ) : data.length === 0 ? (
+            <PageLoader
+              label={
+                submissionMode === "MCQ"
+                  ? "Loading MCQ exam records..."
+                  : "Loading written submissions..."
+              }
+            />
+          ) : visibleSubmissions.length === 0 ? (
             <div className="rounded-xl border border-dashed border-border px-6 py-12 text-center text-sm text-muted-foreground">
-              {statusFilter === "PENDING"
-                ? "No written practice exams waiting for marks."
-                : "No submissions found for this filter."}
+              {submissionMode === "MCQ"
+                ? mcqSearch.trim()
+                  ? "No MCQ exam records match your search."
+                  : "No MCQ practice exam attempts submitted for this program yet."
+                : statusFilter === "PENDING"
+                  ? "No written practice exams waiting for marks."
+                  : "No submissions found for this filter."}
             </div>
+          ) : submissionMode === "MCQ" ? (
+            visibleSubmissions.map((item) => {
+              const passThreshold = item.template.passMarkPercent;
+              const hasPassRule = passThreshold != null;
+              const passed = item.passed ?? (hasPassRule ? item.score >= passThreshold! : true);
+              const correct = item.correctCount ?? item.earnedMarks;
+
+              return (
+                <div
+                  key={item.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-semibold text-foreground">{item.template.title}</p>
+                      <span className="rounded-md bg-primary-muted px-1.5 py-0.5 text-[10px] font-bold uppercase text-primary">
+                        MCQ
+                      </span>
+                      <span
+                        className={cn(
+                          "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase",
+                          passed
+                            ? "bg-[#ecfdf3] text-[var(--accent-green)]"
+                            : "bg-rose-50 text-rose-700"
+                        )}
+                      >
+                        {passed ? (
+                          <CheckCircle2 className="h-3 w-3" aria-hidden />
+                        ) : (
+                          <XCircle className="h-3 w-3" aria-hidden />
+                        )}
+                        {item.score}%{hasPassRule ? (passed ? " · Passed" : " · Failed") : ""}
+                      </span>
+                    </div>
+                    <p className="text-sm text-foreground">
+                      <span className="font-medium">{item.student.name}</span>
+                      {item.student.phone ? (
+                        <span className="text-muted-foreground"> ({item.student.phone})</span>
+                      ) : null}
+                      <span className="text-muted-foreground">
+                        {" "}
+                        · {correct}/{item.totalQuestions} correct · {item.earnedMarks}/{item.totalMarks} marks
+                        {item.submittedAt ? ` · ${formatShortDate(item.submittedAt)}` : ""}
+                      </span>
+                    </p>
+                  </div>
+                </div>
+              );
+            })
           ) : (
-            data.map((item) => {
+            visibleSubmissions.map((item) => {
               const open = openId === item.id;
               const checkedCount = item.markedFileUrls?.length ?? 0;
               return (

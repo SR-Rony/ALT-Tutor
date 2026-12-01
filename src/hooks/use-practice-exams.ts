@@ -165,12 +165,13 @@ export function useDeletePracticeExamTemplate() {
 
 export function useAdminWrittenPracticeSubmissions(
   programId?: string,
-  status: "PENDING" | "GRADED" | "ALL" = "PENDING"
+  status: "PENDING" | "GRADED" | "ALL" = "PENDING",
+  mode: "WRITTEN" | "MCQ" | "ALL" = "WRITTEN"
 ) {
   return useQuery({
-    queryKey: queryKeys.practiceExams.writtenSubmissions(programId, status),
+    queryKey: queryKeys.practiceExams.writtenSubmissions(programId, status, mode),
     queryFn: () =>
-      practiceExamsService.listWrittenSubmissions({ programId, status }),
+      practiceExamsService.listWrittenSubmissions({ programId, status, mode }),
     enabled: Boolean(programId),
   });
 }

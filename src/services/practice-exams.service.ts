@@ -137,11 +137,13 @@ export const practiceExamsService = {
     programId?: string;
     templateId?: string;
     status?: "PENDING" | "GRADED" | "ALL";
+    mode?: "WRITTEN" | "MCQ" | "ALL";
   }): Promise<WrittenPracticeSubmission[]> {
     const search = new URLSearchParams();
     if (params.programId) search.set("programId", params.programId);
     if (params.templateId) search.set("templateId", params.templateId);
     if (params.status) search.set("status", params.status);
+    if (params.mode) search.set("mode", params.mode);
     const response = await apiClient.get<WrittenPracticeSubmission[]>(
       `/practice-exams/admin/written-submissions?${search.toString()}`
     );

@@ -195,7 +195,9 @@ export type WrittenPracticeSubmission = {
   score: number;
   earnedMarks: number;
   totalMarks: number;
+  correctCount?: number;
   totalQuestions: number;
+  passed?: boolean;
   answerFileUrls: string[];
   questionAnswerFiles?: Array<{ questionId: string; fileUrl: string }>;
   writtenStyle?: PracticeExamWrittenStyle | null;
