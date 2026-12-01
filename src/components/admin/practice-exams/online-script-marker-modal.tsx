@@ -483,7 +483,8 @@ export function OnlineScriptMarkerModal({
 
       offscreen.width = img.naturalWidth;
       offscreen.height = img.naturalHeight;
-      offCtx.clearRect(0, 0, offscreen.width, offscreen.height);
+      offCtx.fillStyle = "#ffffff";
+      offCtx.fillRect(0, 0, offscreen.width, offscreen.height);
       offCtx.drawImage(img, 0, 0);
 
       // Render annotations onto offscreen
@@ -545,7 +546,7 @@ export function OnlineScriptMarkerModal({
         }
       }
 
-      exported.push(offscreen.toDataURL("image/png", 0.95));
+      exported.push(offscreen.toDataURL("image/jpeg", 0.85));
     }
 
     return exported;
