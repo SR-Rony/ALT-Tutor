@@ -106,12 +106,15 @@ export function OnlineScriptMarkerModal({
   onSaved,
 }: Props) {
   const convertMutation = useConvertScriptPages();
+  const convertPagesRef = useRef(convertMutation.mutateAsync);
+  convertPagesRef.current = convertMutation.mutateAsync;
   const saveMutation = useSaveMarkedScript();
 
   const [pages, setPages] = useState<PageData[]>([]);
   const [currentPage, setCurrentPage] = useState(0);
   const [loadingPages, setLoadingPages] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadNonce, setReloadNonce] = useState(0);
 
   // Tools state
   const [activeTool, setActiveTool] = useState<ToolType>("pen");
@@ -136,18 +139,28 @@ export function OnlineScriptMarkerModal({
   const isDrawingRef = useRef(false);
   const currentPathRef = useRef<Point[]>([]);
 
+  // Reset grade & feedback when opening for a new attempt
+  useEffect(() => {
+    if (!open) return;
+    setMarks(initialScore != null && initialScore >= 0 ? String(initialScore) : "");
+    setFeedback(initialFeedback ?? "");
+    setSaveError(null);
+  }, [open, attemptId, initialScore, initialFeedback]);
+
   // Load and convert script pages
   useEffect(() => {
     if (!open || !scriptUrl) return;
+    let cancelled = false;
     setLoadingPages(true);
     setLoadError(null);
     setPages([]);
     setCurrentPage(0);
     setZoom(1);
 
-    convertMutation
-      .mutateAsync(scriptUrl)
+    convertPagesRef
+      .current(scriptUrl)
       .then((res) => {
+        if (cancelled) return;
         if (!res.pages || res.pages.length === 0) {
           throw new Error("No pages could be extracted from this script.");
         }
@@ -160,12 +173,18 @@ export function OnlineScriptMarkerModal({
         setPages(initialPages);
       })
       .catch((err) => {
+        if (cancelled) return;
         setLoadError((err as ApiError)?.message || "Failed to load script for marking.");
       })
       .finally(() => {
+        if (cancelled) return;
         setLoadingPages(false);
       });
-  }, [open, scriptUrl, convertMutation]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [open, scriptUrl, reloadNonce]);
 
   // Current page data
   const page = pages[currentPage];
@@ -178,8 +197,13 @@ export function OnlineScriptMarkerModal({
     if (!ctx) return;
 
     const img = new Image();
-    img.crossOrigin = "anonymous";
+    if (!page.imageUrl.startsWith("data:")) {
+      img.crossOrigin = "anonymous";
+    }
     img.src = page.imageUrl;
+    img.onerror = () => {
+      setLoadError("Failed to render script image page.");
+    };
     img.onload = () => {
       // Set canvas dimension based on image
       if (canvas.width !== img.naturalWidth || canvas.height !== img.naturalHeight) {
@@ -428,19 +452,12 @@ export function OnlineScriptMarkerModal({
   const handleClearPage = () => {
     if (!page || page.annotations.length === 0) return;
     if (!window.confirm("Clear all markings on this page?")) return;
-    pushAnnotation({
-      type: "path",
-      tool: "pen",
-      points: [],
-      color: "#000",
-      size: 1,
-    });
     setPages((prev) => {
       const copy = [...prev];
       copy[currentPage] = {
         ...copy[currentPage],
         annotations: [],
-        undoStack: [...copy[currentPage].undoStack, copy[currentPage].annotations],
+        undoStack: [...copy[currentPage].undoStack, copy[currentPage].annotations].slice(-30),
         redoStack: [],
       };
       return copy;
@@ -838,9 +855,18 @@ export function OnlineScriptMarkerModal({
             <div className="flex h-full flex-col items-center justify-center gap-3 text-rose-400 text-center max-w-md">
               <AlertCircle className="h-8 w-8" />
               <p className="text-sm font-semibold">{loadError}</p>
-              <Button type="button" variant="outline" size="sm" onClick={onClose}>
-                Close
-              </Button>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setReloadNonce((n) => n + 1)}
+                >
+                  Retry
+                </Button>
+                <Button type="button" variant="outline" size="sm" onClick={onClose}>
+                  Close
+                </Button>
+              </div>
             </div>
           ) : page ? (
             <div
