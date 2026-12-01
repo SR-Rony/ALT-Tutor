@@ -748,18 +748,6 @@ export function PracticeExamTakePage({ programSlug, templateSlug }: Props) {
                     Review answers
                   </Button>
                 ) : null}
-                {/* Written: no retry while waiting for marks (avoids duplicate marking load). */}
-                {!writtenAwaiting ? (
-                  <Button asChild size="pill">
-                    <Link
-                      href={ROUTES.subjectPracticeExamTake(programSlug, templateSlug, {
-                        new: true,
-                      })}
-                    >
-                      Retry exam
-                    </Link>
-                  </Button>
-                ) : null}
               </div>
             </>
           ) : (

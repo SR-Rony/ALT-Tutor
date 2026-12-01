@@ -265,11 +265,6 @@ export function PracticeExamResultPage({
                 </a>
               </Button>
             ) : null}
-            <Button asChild size="pill" variant={markedFiles.length ? "outline" : "default"}>
-              <Link href={ROUTES.subjectPracticeExamTake(programSlug, templateSlug, { new: true })}>
-                Retry exam
-              </Link>
-            </Button>
             <Button asChild variant="outline" size="pill">
               <Link href={ROUTES.subjectResource(programSlug, "practice-exams")}>
                 All practice exams
