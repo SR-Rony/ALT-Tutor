@@ -60,6 +60,7 @@ export type PracticeExamTemplate = {
   durationMin: number;
   totalQuestions: number;
   passMarkPercent?: number | null;
+  questionPdfUrl?: string | null;
   blueprint: PracticeExamBlueprintRule[];
   accessTier: QbAccessBadge | string;
   isPublished: boolean;
@@ -178,6 +179,7 @@ export type PracticeExamAttemptPayload = {
     writtenStyle?: PracticeExamWrittenStyle | null;
     durationMin: number;
     passMarkPercent: number | null;
+    questionPdfUrl?: string | null;
     accessTier: QbAccessBadge | string;
   };
   questions: PracticeExamAttemptQuestion[];
@@ -256,6 +258,7 @@ export type CreatePracticeExamTemplateInput = {
   durationMin: number;
   totalQuestions: number;
   passMarkPercent?: number;
+  questionPdfUrl?: string | null;
   blueprint: PracticeExamBlueprintRule[];
   accessTier?: QbAccessBadge;
   isPublished?: boolean;

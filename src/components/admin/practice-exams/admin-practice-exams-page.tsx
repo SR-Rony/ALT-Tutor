@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   BookOpen,
   ChevronDown,
@@ -11,6 +11,7 @@ import {
   ExternalLink,
   FileText,
   Image as ImageIcon,
+  Loader2,
   MinusCircle,
   Pencil,
   Plus,
@@ -20,6 +21,7 @@ import {
   Trash2,
   Upload,
   Video,
+  X,
 } from "lucide-react";
 import { AdminIconAction } from "@/components/admin/shared/admin-icon-action";
 import { AdminAddUserButton } from "@/components/admin/shared/admin-add-user-modal";
@@ -48,6 +50,7 @@ import {
 import { normalizeAccessBadge, tierLabel } from "@/lib/access-tier";
 import { richTextToPlain } from "@/lib/rich-text";
 import { slugify } from "@/lib/slugify";
+import { uploadService } from "@/services/upload.service";
 import type { ApiError } from "@/types";
 import {
   PRACTICE_EXAM_CATEGORIES,
@@ -289,6 +292,9 @@ export function AdminPracticeExamsPage({
   const [mode, setMode] = useState<PracticeExamMode>("MCQ");
   const [writtenStyle, setWrittenStyle] = useState<PracticeExamWrittenStyle>("PACK");
   const [durationMin, setDurationMin] = useState("30");
+  const [questionPdfUrl, setQuestionPdfUrl] = useState("");
+  const [pdfUploading, setPdfUploading] = useState(false);
+  const questionPdfInputRef = useRef<HTMLInputElement>(null);
   const [topicId, setTopicId] = useState("");
   const [subtopicId, setSubtopicId] = useState("");
   const [selectedQuestionIds, setSelectedQuestionIds] = useState<string[]>([]);
@@ -625,6 +631,7 @@ export function AdminPracticeExamsPage({
     setMode(preset?.mode ?? "MCQ");
     setWrittenStyle("PACK");
     setDurationMin(preset?.mode === "WRITTEN" ? "40" : "30");
+    setQuestionPdfUrl("");
     setTopicId("");
     setSubtopicId("");
     setSelectedQuestionIds([]);
@@ -651,6 +658,7 @@ export function AdminPracticeExamsPage({
     setMode(item.mode === "WRITTEN" ? "WRITTEN" : "MCQ");
     setWrittenStyle(item.writtenStyle === "PER_QUESTION" ? "PER_QUESTION" : "PACK");
     setDurationMin(String(item.durationMin));
+    setQuestionPdfUrl(item.questionPdfUrl ?? "");
     setAccessTier(normalizeAccessBadge(item.accessTier));
     setIsPublished(item.isPublished);
     syncModalScope(item.programId || effectiveProgramId);
@@ -675,6 +683,7 @@ export function AdminPracticeExamsPage({
     setMode(item.mode === "WRITTEN" ? "WRITTEN" : "MCQ");
     setWrittenStyle(item.writtenStyle === "PER_QUESTION" ? "PER_QUESTION" : "PACK");
     setDurationMin(String(item.durationMin));
+    setQuestionPdfUrl(item.questionPdfUrl ?? "");
     setAccessTier(normalizeAccessBadge(item.accessTier));
     setIsPublished(false);
     syncModalScope(item.programId || effectiveProgramId);
@@ -731,6 +740,7 @@ export function AdminPracticeExamsPage({
       mode,
       writtenStyle: mode === "WRITTEN" ? writtenStyle : undefined,
       durationMin: Number.parseInt(durationMin, 10),
+      questionPdfUrl: questionPdfUrl.trim() || null,
       totalQuestions: selectedQuestionIds.length,
       blueprint,
       accessTier,
@@ -1685,6 +1695,80 @@ export function AdminPracticeExamsPage({
                 onChange={(e) => setDurationMin(e.target.value)}
               />
             </label>
+          </div>
+
+          <div className="space-y-2 rounded-xl border border-border bg-muted/20 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-sm font-semibold">Question Paper PDF (Optional)</p>
+                <p className="text-xs text-muted-foreground">
+                  Upload a PDF of the questions. Students will see a “Download questions” button to download this PDF when starting the exam.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  ref={questionPdfInputRef}
+                  type="file"
+                  accept="application/pdf,.pdf"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (!file) return;
+                    if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+                      setActionError("Please select a valid PDF file.");
+                      return;
+                    }
+                    setActionError(null);
+                    setPdfUploading(true);
+                    try {
+                      const uploaded = await uploadService.upload(file, "questionbank");
+                      setQuestionPdfUrl(uploaded.url);
+                    } catch (err) {
+                      setActionError((err as ApiError)?.message || "Failed to upload question PDF");
+                    } finally {
+                      setPdfUploading(false);
+                    }
+                  }}
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={busy || pdfUploading}
+                  onClick={() => questionPdfInputRef.current?.click()}
+                >
+                  {pdfUploading ? (
+                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Upload className="mr-1.5 h-3.5 w-3.5" />
+                  )}
+                  {pdfUploading ? "Uploading..." : questionPdfUrl ? "Replace PDF" : "Upload PDF"}
+                </Button>
+              </div>
+            </div>
+            {questionPdfUrl ? (
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2 text-xs">
+                <a
+                  href={questionPdfUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex min-w-0 items-center gap-1.5 font-medium text-primary hover:underline"
+                >
+                  <FileText className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{questionPdfUrl.split("/").pop() || "Question Paper.pdf"}</span>
+                  <ExternalLink className="h-3 w-3 shrink-0" />
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setQuestionPdfUrl("")}
+                  className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                  title="Remove uploaded PDF"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ) : null}
           </div>
 
           <div className="space-y-3 rounded-xl border border-border bg-muted/20 p-3">

@@ -35,7 +35,6 @@ import type {
   PracticeExamAttemptQuestion,
 } from "@/types/practice-exam.types";
 import { cn } from "@/utils";
-import { downloadQuestionPaperPdf } from "@/utils/qb-pdf-export";
 import { ResourceHero, SubjectBreadcrumbNav, useSubjectBreadcrumbs } from "./";
 import { useProgramContext } from "./use-program-context";
 
@@ -228,20 +227,7 @@ export function PracticeExamTakePage({ programSlug, templateSlug }: Props) {
     }
   };
 
-  const handleDownloadQuestions = () => {
-    if (!payload) return;
-    downloadQuestionPaperPdf({
-      title: `${programName} — ${payload.template.title}`,
-      subtitle: `${payload.questions.length} questions · Written practice exam`,
-      includeAnswerSpace: false,
-      oneQuestionPerPage: true,
-      questions: payload.questions.map((q) => ({
-        ...q,
-        paper: null,
-        marks: q.marks,
-      })),
-    });
-  };
+  const questionPdfUrl = payload?.template.questionPdfUrl?.trim() || "";
 
   const needsLateFileAttach =
     Boolean(payload) &&
@@ -504,7 +490,7 @@ export function PracticeExamTakePage({ programSlug, templateSlug }: Props) {
         </div>
       ) : null}
 
-      {writtenMode && !examSubmitted ? (
+      {(writtenMode || Boolean(questionPdfUrl)) && !examSubmitted && questionPdfUrl ? (
         <div className="mx-auto max-w-7xl px-4 pt-6 md:px-6">
           <div className="rounded-xl border border-[#c5d9ef] bg-[#e8f0fa] px-4 py-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -513,20 +499,24 @@ export function PracticeExamTakePage({ programSlug, templateSlug }: Props) {
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   {remainingSeconds === 0
                     ? "Time is up — download your paper if needed, then finish uploading answers."
-                    : `Download all ${payload.questions.length} question${
-                        payload.questions.length === 1 ? "" : "s"
-                      } as one PDF (same set admin configured), write offline, then upload your answers.`}
+                    : "Download the question paper PDF, write offline, then upload your answers."}
                 </p>
               </div>
               <Button
-                type="button"
+                asChild
                 variant="outline"
                 size="sm"
                 className="border-primary/30 bg-card"
-                onClick={handleDownloadQuestions}
               >
-                <Download className="mr-1.5 h-4 w-4" />
-                Download questions
+                <a
+                  href={questionPdfUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  download
+                >
+                  <Download className="mr-1.5 h-4 w-4" />
+                  Download questions
+                </a>
               </Button>
             </div>
           </div>
