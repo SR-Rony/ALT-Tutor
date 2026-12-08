@@ -315,9 +315,9 @@ export function QbQuestionFormModal({
     >
       {error ? <p className="mb-3 text-sm text-accent">{error}</p> : null}
 
-      {/* 63rem = the public study card's text column (974px) + editor padding/border, and
+      {/* 53.5rem = the public study card's text column (822px) + editor padding/border, and
           qb-question-editors = the card's font, so line breaks land exactly where students see them. */}
-      <div className="qb-question-editors mx-auto w-full max-w-[63rem] space-y-4 [--qb-prompt-h:calc(100dvh-24rem)] [--rte-sticky-top:-1rem] sm:[--qb-prompt-h:calc(100dvh-20rem)]">
+      <div className="qb-question-editors mx-auto w-full max-w-[53.5rem] space-y-4 [--qb-prompt-h:calc(100dvh-24rem)] [--rte-sticky-top:-1rem] sm:[--qb-prompt-h:calc(100dvh-20rem)]">
         {header}
 
         {noMatchingPaper && subtopicId ? (

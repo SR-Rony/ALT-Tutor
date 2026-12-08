@@ -73,7 +73,7 @@ export type StudyQuestionCardProps = {
 };
 
 const SIDE_ACTION_CLASS =
-  "flex h-9 min-w-[8.5rem] flex-1 basis-0 items-center gap-2 whitespace-nowrap rounded-md bg-primary-muted/70 px-3 text-sm font-medium text-primary transition hover:bg-primary-muted disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-primary-muted/70 lg:w-full lg:flex-none";
+  "flex h-9 w-full items-center gap-2 whitespace-nowrap rounded-lg bg-primary-muted/70 px-3 text-sm font-medium text-primary transition hover:bg-primary-muted disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-primary-muted/70";
 
 const SIDE_LINK_CLASS =
   "flex items-center justify-between gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground transition hover:bg-muted hover:text-primary";
@@ -235,16 +235,16 @@ export function StudyQuestionCard({
         </div>
       </div>
 
-      {/* Text column = 1232px (max-w-7xl − px-6) − 2px border − 13rem aside − 2×24px padding = 974px.
+      {/* Card = 1088px (max-w-[71rem] − px-6). Text column = 1088px − 2px border − 13.5rem (216px) aside − 2×24px padding = 822px.
           The admin question editor is sized to the same width; keep them in sync. */}
-      <div className="grid grid-cols-[minmax(0,1fr)] overflow-hidden rounded-xl border border-border/70 bg-card shadow-[0_8px_30px_-14px_rgba(15,23,42,0.16)] lg:grid-cols-[minmax(0,1fr)_13rem]">
+      <div className="grid grid-cols-[minmax(0,1fr)] overflow-hidden rounded-2xl border border-border/70 bg-card shadow-[0_6px_28px_-10px_rgba(15,23,42,0.14)] lg:min-h-[15.5rem] lg:grid-cols-[minmax(0,1fr)_13.5rem]">
         <article
           className="flex min-w-0 flex-col select-none no-copy-question"
           onCopy={(e) => e.preventDefault()}
           onCut={(e) => e.preventDefault()}
           onContextMenu={(e) => e.preventDefault()}
         >
-          <header className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 border-b border-border/70 px-4 py-2.5 sm:px-6">
+          <header className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2.5 border-b border-border/70 px-4 py-2.5 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:gap-3 sm:px-6">
             <div className="flex min-w-0 flex-wrap items-center gap-1.5">
               {question.calculatorAllowed === true ? (
                 <span className={badgeClass}>Calculator</span>
@@ -347,66 +347,80 @@ export function StudyQuestionCard({
           ) : null}
         </article>
 
-        <aside className="flex min-w-0 flex-wrap items-center gap-2 border-t border-border/70 px-4 py-3 lg:flex-col lg:flex-nowrap lg:items-stretch lg:border-l lg:border-t-0 lg:px-3 lg:pb-4 lg:pt-1.5">
-          <div className="order-3 flex items-center divide-x divide-border lg:order-none lg:justify-center lg:pb-1">
+        <aside className="flex min-w-0 flex-col gap-3 border-t border-border/70 px-4 py-3.5 lg:gap-2 lg:border-l lg:border-t-0 lg:px-3.5 lg:pb-4 lg:pt-2">
+          <div className="order-2 flex flex-wrap items-center justify-between gap-2 lg:order-none lg:mb-1 lg:justify-center lg:border-b lg:border-border/50 lg:pb-2">
+            <div className="flex items-center divide-x divide-border">
+              <button
+                type="button"
+                className="px-4 py-1.5 text-muted-foreground transition hover:text-primary"
+                aria-label="Bookmark"
+              >
+                <Bookmark className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={toggleComplete}
+                className={cn(
+                  "px-4 py-1.5 transition",
+                  isCompleted ? "text-accent-green" : "text-muted-foreground hover:text-accent-green"
+                )}
+                aria-label={isCompleted ? "Mark incomplete" : "Mark complete"}
+                aria-pressed={isCompleted}
+              >
+                {isCompleted ? <CheckCircle2 className="h-4 w-4" /> : <Check className="h-4 w-4" />}
+              </button>
+            </div>
+            {question.paperMarkSchemeUrl ? (
+              <a
+                href={question.paperMarkSchemeUrl}
+                target="_blank"
+                rel="noreferrer"
+                className={cn(SIDE_LINK_CLASS, "lg:hidden")}
+              >
+                Mark scheme file <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+              </a>
+            ) : null}
+          </div>
+
+          <div className="order-1 grid grid-cols-1 gap-2 sm:grid-cols-3 lg:order-none lg:flex lg:flex-col">
             <button
               type="button"
-              className="px-4 py-1.5 text-muted-foreground transition hover:text-primary"
-              aria-label="Bookmark"
+              className={SIDE_ACTION_CLASS}
+              onClick={() => setModal("scheme")}
+              disabled={!hasScheme || !solutionsUnlocked}
             >
-              <Bookmark className="h-4 w-4" />
+              <FileText className="h-4 w-4 shrink-0" />
+              Mark Scheme
             </button>
             <button
               type="button"
-              onClick={toggleComplete}
-              className={cn(
-                "px-4 py-1.5 transition",
-                isCompleted ? "text-accent-green" : "text-muted-foreground hover:text-accent-green"
-              )}
-              aria-label={isCompleted ? "Mark incomplete" : "Mark complete"}
-              aria-pressed={isCompleted}
+              className={SIDE_ACTION_CLASS}
+              onClick={() => setModal("video")}
+              disabled={!videoUrl || !solutionsUnlocked}
             >
-              {isCompleted ? <CheckCircle2 className="h-4 w-4" /> : <Check className="h-4 w-4" />}
+              <PlayCircle className="h-4 w-4 shrink-0" />
+              Video Solutions
+              {videoUrl ? (
+                <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-card px-1 text-[11px] font-semibold text-primary">
+                  1
+                </span>
+              ) : null}
+            </button>
+            <button
+              type="button"
+              className={SIDE_ACTION_CLASS}
+              onClick={() => setModal("notes")}
+            >
+              <BookOpen className="h-4 w-4 shrink-0" />
+              Notes
+              {hasNotes ? (
+                <span className="ml-auto flex h-2 w-2 rounded-full bg-primary" title="Notes available" />
+              ) : null}
             </button>
           </div>
 
-          <button
-            type="button"
-            className={SIDE_ACTION_CLASS}
-            onClick={() => setModal("scheme")}
-            disabled={!hasScheme || !solutionsUnlocked}
-          >
-            <FileText className="h-4 w-4 shrink-0" />
-            Mark Scheme
-          </button>
-          <button
-            type="button"
-            className={SIDE_ACTION_CLASS}
-            onClick={() => setModal("video")}
-            disabled={!videoUrl || !solutionsUnlocked}
-          >
-            <PlayCircle className="h-4 w-4 shrink-0" />
-            Video Solutions
-            {videoUrl ? (
-              <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-card px-1 text-[11px] font-semibold text-primary">
-                1
-              </span>
-            ) : null}
-          </button>
-          <button
-            type="button"
-            className={SIDE_ACTION_CLASS}
-            onClick={() => setModal("notes")}
-          >
-            <BookOpen className="h-4 w-4 shrink-0" />
-            Notes
-            {hasNotes ? (
-              <span className="ml-auto flex h-2 w-2 rounded-full bg-primary" title="Notes available" />
-            ) : null}
-          </button>
-
           {question.paperMarkSchemeUrl ? (
-            <div className="order-4 ml-auto flex flex-wrap gap-x-1 lg:order-none lg:ml-0 lg:mt-auto lg:flex-col lg:pt-4">
+            <div className="hidden lg:mt-auto lg:flex lg:flex-col lg:pt-4">
               <a
                 href={question.paperMarkSchemeUrl}
                 target="_blank"
@@ -418,7 +432,7 @@ export function StudyQuestionCard({
             </div>
           ) : null}
           {examMode && !solutionsUnlocked ? (
-            <p className="order-5 w-full px-3 text-xs font-medium text-muted-foreground lg:order-none">
+            <p className="order-3 w-full px-1 text-xs font-medium text-muted-foreground lg:order-none lg:px-3">
               Locked until exam submission
             </p>
           ) : null}

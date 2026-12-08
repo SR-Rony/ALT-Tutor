@@ -786,7 +786,7 @@ export function QuestionbankStudyPage({
 
       {/* Filter panel */}
       <div className="border-b border-primary/10 bg-primary-muted/30">
-        <div className="mx-auto max-w-7xl px-4 py-3 md:px-6">
+        <div className="mx-auto max-w-[71rem] px-4 py-3 md:px-6">
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
@@ -961,7 +961,7 @@ export function QuestionbankStudyPage({
         </div>
       </div>
 
-      <div className="mx-auto max-w-7xl space-y-10 px-4 py-8 md:px-6">
+      <div className="mx-auto max-w-[71rem] space-y-10 px-4 py-8 md:px-6">
         {!isAuthenticated ? (
           <div className="rounded-xl border border-primary/20 bg-primary-muted/60 px-4 py-3 text-sm text-foreground">
             <Link href={`${ROUTES.auth.login}?next=${encodeURIComponent(typeof window !== "undefined" ? window.location.pathname : "")}`} className="font-semibold text-primary hover:underline">

@@ -269,11 +269,19 @@
 .rich-text-content {
   --qb-indent-scale: 1;
   min-width: 0;
+  overflow-wrap: break-word;
+  word-wrap: break-word;
 }
 
 @media (max-width: 639px) {
   .rich-text-content {
     --qb-indent-scale: 0.5;
+  }
+
+  .rich-text-content .qb-math-display[data-offset-ratio] {
+    display: block !important;
+    grid-template-columns: none !important;
+    text-align: center !important;
   }
 }
 
@@ -546,6 +554,7 @@
 .rich-text-editor__content img,
 .rich-text-content img {
   @apply my-3 block max-h-[420px] max-w-full object-contain;
+  height: auto;
   border: 0;
   border-radius: 0;
   outline: none;
@@ -644,6 +653,7 @@
 .rich-text-editor__content .qb-math:not(.qb-math-display),
 .rich-text-content .qb-math:not(.qb-math-display) {
   @apply mx-0.5 inline-block;
+  max-width: 100%;
   vertical-align: baseline;
   font-size: calc(1em * var(--qb-math-scale));
   line-height: normal;

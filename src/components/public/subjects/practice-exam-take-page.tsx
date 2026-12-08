@@ -473,7 +473,7 @@ export function PracticeExamTakePage({ programSlug, templateSlug }: Props) {
       ) : null}
 
       {perQuestionWritten && !examSubmitted ? (
-        <div className="mx-auto max-w-7xl px-4 pt-6 md:px-6">
+        <div className="mx-auto max-w-[71rem] px-4 pt-6 md:px-6">
           <div className="rounded-xl border border-[#c5d9ef] bg-[#e8f0fa] px-4 py-4">
             <p className="text-sm font-semibold text-foreground">Per-question written exam</p>
             <p className="mt-0.5 text-xs text-muted-foreground">
@@ -491,7 +491,7 @@ export function PracticeExamTakePage({ programSlug, templateSlug }: Props) {
       ) : null}
 
       {(writtenMode || Boolean(questionPdfUrl)) && !examSubmitted && questionPdfUrl ? (
-        <div className="mx-auto max-w-7xl px-4 pt-6 md:px-6">
+        <div className="mx-auto max-w-[71rem] px-4 pt-6 md:px-6">
           <div className="rounded-xl border border-[#c5d9ef] bg-[#e8f0fa] px-4 py-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
@@ -524,7 +524,7 @@ export function PracticeExamTakePage({ programSlug, templateSlug }: Props) {
       ) : null}
 
       {writtenMode && canUploadAnswers ? (
-        <div className="mx-auto max-w-7xl px-4 pt-6 md:px-6">
+        <div className="mx-auto max-w-[71rem] px-4 pt-6 md:px-6">
           <div className="rounded-xl border border-border bg-card px-4 py-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
@@ -602,7 +602,7 @@ export function PracticeExamTakePage({ programSlug, templateSlug }: Props) {
       ) : null}
 
       {examSubmitted && !needsLateFileAttach ? (
-        <div className="mx-auto max-w-7xl px-4 pt-6 md:px-6">
+        <div className="mx-auto max-w-[71rem] px-4 pt-6 md:px-6">
           <div
             className={cn(
               "flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm",
@@ -651,7 +651,7 @@ export function PracticeExamTakePage({ programSlug, templateSlug }: Props) {
           ) : null}
         </div>
       ) : !writtenMode ? (
-        <div className="mx-auto max-w-7xl px-4 pt-6 md:px-6">
+        <div className="mx-auto max-w-[71rem] px-4 pt-6 md:px-6">
           <div className="rounded-xl border border-primary/20 bg-primary-muted/60 px-4 py-3 text-sm">
             <p className="inline-flex items-center gap-2 font-medium text-foreground">
               <Lock className="h-4 w-4 text-primary" />
@@ -665,7 +665,7 @@ export function PracticeExamTakePage({ programSlug, templateSlug }: Props) {
         </div>
       ) : null}
 
-      <div className="mx-auto max-w-7xl space-y-8 px-4 py-8 md:px-6">
+      <div className="mx-auto max-w-[71rem] space-y-8 px-4 py-8 md:px-6">
         {writtenMode ? (
           <>
             {!examSubmitted && !perQuestionWritten ? (
@@ -710,7 +710,7 @@ export function PracticeExamTakePage({ programSlug, templateSlug }: Props) {
       </div>
 
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 md:px-6">
+        <div className="mx-auto flex max-w-[71rem] flex-wrap items-center justify-between gap-3 px-4 py-3 md:px-6">
           {examSubmitted ? (
             <>
               <p className="text-sm text-muted-foreground">

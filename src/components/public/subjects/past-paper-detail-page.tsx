@@ -120,7 +120,7 @@ export function PastPaperDetailPage({ programSlug, paperSlug }: Props) {
         </div>
       </ResourceHero>
 
-      <div className="mx-auto max-w-7xl space-y-6 px-4 py-10 md:px-6">
+      <div className="mx-auto max-w-[71rem] space-y-6 px-4 py-10 md:px-6">
         {locked ? (
           <section className="rounded-2xl border border-border bg-card p-6 text-center">
             <Lock className="mx-auto h-8 w-8 text-[#9a3412]" aria-hidden />
