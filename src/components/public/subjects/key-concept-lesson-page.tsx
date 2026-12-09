@@ -7,7 +7,7 @@ import { GoldUnlockModal } from "@/components/public/questionbank/gold-unlock-mo
 import { PageLoader, SecureVideoPlayer } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { RichTextContent } from "@/components/ui/rich-text-content";
-import { looksLikeHtml } from "@/lib/rich-text";
+import { isRichTextEmpty, looksLikeHtml } from "@/lib/rich-text";
 import { ROUTES } from "@/constants";
 import { useKeyConceptLesson } from "@/hooks";
 import { useAppSelector } from "@/store";
@@ -101,8 +101,8 @@ export function KeyConceptLessonPage({ programSlug, lessonSlug }: Props) {
 
   const hasVideo = Boolean(lesson?.videoUrl);
   const hasPdf = Boolean(lesson?.pdfUrl);
-  const hasText = Boolean(lesson?.bodyMarkdown?.trim());
-  const hasImage = Boolean(lesson?.thumbnailUrl?.trim());
+  const hasText = !isRichTextEmpty(lesson?.bodyMarkdown);
+  const hasImage = Boolean(lesson?.noteImageUrl?.trim());
   const hasNotes = hasPdf || hasText || hasImage;
 
   useEffect(() => {
@@ -383,7 +383,7 @@ export function KeyConceptLessonPage({ programSlug, lessonSlug }: Props) {
                             <div className="flex items-center justify-between">
                               <span className="text-xs font-semibold text-muted-foreground">Diagram / Infographic Note</span>
                               <Button asChild size="sm" variant="outline">
-                                <a href={lesson.thumbnailUrl!} target="_blank" rel="noopener noreferrer">
+                                <a href={lesson.noteImageUrl!} target="_blank" rel="noopener noreferrer">
                                   <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
                                   View full resolution
                                 </a>
@@ -391,7 +391,7 @@ export function KeyConceptLessonPage({ programSlug, lessonSlug }: Props) {
                             </div>
                             <div className="overflow-hidden rounded-xl border border-border bg-muted/10 p-2 text-center">
                               <img
-                                src={lesson.thumbnailUrl!}
+                                src={lesson.noteImageUrl!}
                                 alt={lesson.title}
                                 className="mx-auto max-h-[55vh] rounded-lg object-contain"
                               />
@@ -508,7 +508,7 @@ export function KeyConceptLessonPage({ programSlug, lessonSlug }: Props) {
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-semibold text-muted-foreground">Infographic / Diagram Note</span>
                         <Button asChild size="sm" variant="outline">
-                          <a href={lesson.thumbnailUrl!} target="_blank" rel="noopener noreferrer">
+                          <a href={lesson.noteImageUrl!} target="_blank" rel="noopener noreferrer">
                             <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
                             View full resolution
                           </a>
@@ -516,7 +516,7 @@ export function KeyConceptLessonPage({ programSlug, lessonSlug }: Props) {
                       </div>
                       <div className="overflow-hidden rounded-xl border border-border bg-muted/10 p-2 text-center">
                         <img
-                          src={lesson.thumbnailUrl!}
+                          src={lesson.noteImageUrl!}
                           alt={lesson.title}
                           className="mx-auto max-h-[70vh] rounded-lg object-contain"
                         />

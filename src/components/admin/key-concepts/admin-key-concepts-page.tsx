@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { ROUTES } from "@/constants";
-import { serializeRichText } from "@/lib/rich-text";
+import { isRichTextEmpty, serializeRichText } from "@/lib/rich-text";
 import {
   useAdminKeyConcepts,
   useAdminQuestionbank,
@@ -122,6 +122,7 @@ export function AdminKeyConceptsPage({
   const [subtopicId, setSubtopicId] = useState("");
   const [videoUrl, setVideoUrl] = useState("");
   const [pdfUrl, setPdfUrl] = useState("");
+  const [noteImageUrl, setNoteImageUrl] = useState("");
   const [thumbnailUrl, setThumbnailUrl] = useState("");
   const [bodyMarkdown, setBodyMarkdown] = useState("");
   const [durationSec, setDurationSec] = useState("480");
@@ -129,6 +130,7 @@ export function AdminKeyConceptsPage({
   const [isPublished, setIsPublished] = useState(false);
   const [uploadingPdf, setUploadingPdf] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [uploadingThumbnail, setUploadingThumbnail] = useState(false);
   const [activeNoteTab, setActiveNoteTab] = useState<"text" | "pdf" | "image">("text");
 
   const busy =
@@ -136,7 +138,8 @@ export function AdminKeyConceptsPage({
     updateLesson.isPending ||
     deleteLesson.isPending ||
     uploadingPdf ||
-    uploadingImage;
+    uploadingImage ||
+    uploadingThumbnail;
 
   const selectedTopic = qbTopics.find((t) => t.id === topicId);
   const subtopics = selectedTopic?.subtopics ?? [];
@@ -156,12 +159,15 @@ export function AdminKeyConceptsPage({
     setSubtopicId("");
     setVideoUrl("");
     setPdfUrl("");
+    setNoteImageUrl("");
     setThumbnailUrl("");
     setBodyMarkdown("");
     setDurationSec("480");
     setAccessTier("FREE");
     setIsPublished(false);
     setUploadingPdf(false);
+    setUploadingImage(false);
+    setUploadingThumbnail(false);
     setActionError(null);
   };
 
@@ -180,6 +186,7 @@ export function AdminKeyConceptsPage({
     setSubtopicId(item.subtopicId || item.subtopic?.id || "");
     setVideoUrl(item.videoUrl ?? "");
     setPdfUrl(item.pdfUrl ?? "");
+    setNoteImageUrl(item.noteImageUrl ?? "");
     setThumbnailUrl(item.thumbnailUrl ?? "");
     setBodyMarkdown(item.bodyMarkdown ?? "");
     setDurationSec(item.durationSec != null ? String(item.durationSec) : "");
@@ -207,11 +214,24 @@ export function AdminKeyConceptsPage({
     setActionError(null);
     try {
       const result = await uploadService.upload(file, "lessons");
-      setThumbnailUrl(result.url);
+      setNoteImageUrl(result.url);
     } catch (err) {
       setActionError((err as ApiError)?.message || "Image upload failed");
     } finally {
       setUploadingImage(false);
+    }
+  };
+
+  const onUploadThumbnail = async (file: File) => {
+    setUploadingThumbnail(true);
+    setActionError(null);
+    try {
+      const result = await uploadService.upload(file, "lessons");
+      setThumbnailUrl(result.url);
+    } catch (err) {
+      setActionError((err as ApiError)?.message || "Thumbnail upload failed");
+    } finally {
+      setUploadingThumbnail(false);
     }
   };
 
@@ -231,8 +251,8 @@ export function AdminKeyConceptsPage({
 
     const hasVideo = Boolean(videoUrl.trim());
     const hasPdf = Boolean(pdfUrl.trim());
-    const hasText = Boolean(bodyMarkdown.trim());
-    const hasImage = Boolean(thumbnailUrl.trim());
+    const hasText = !isRichTextEmpty(bodyMarkdown);
+    const hasImage = Boolean(noteImageUrl.trim());
     const hasNotes = hasPdf || hasText || hasImage;
 
     let resolvedContentType: KeyConceptContentType = "ARTICLE";
@@ -263,8 +283,9 @@ export function AdminKeyConceptsPage({
             summary: summary.trim() || null,
             videoUrl: videoUrl.trim() || null,
             pdfUrl: pdfUrl.trim() || null,
+            noteImageUrl: noteImageUrl.trim() || null,
             thumbnailUrl: thumbnailUrl.trim() || null,
-            bodyMarkdown: serializeRichText(bodyMarkdown) || null,
+            bodyMarkdown: hasText ? serializeRichText(bodyMarkdown) || null : null,
             durationSec: Number.isFinite(duration) ? duration! : null,
           },
         });
@@ -280,8 +301,9 @@ export function AdminKeyConceptsPage({
           contentType: resolvedContentType,
           videoUrl: videoUrl.trim() || undefined,
           pdfUrl: pdfUrl.trim() || undefined,
+          noteImageUrl: noteImageUrl.trim() || undefined,
           thumbnailUrl: thumbnailUrl.trim() || undefined,
-          bodyMarkdown: serializeRichText(bodyMarkdown) || undefined,
+          bodyMarkdown: hasText ? serializeRichText(bodyMarkdown) || undefined : undefined,
           durationSec: Number.isFinite(duration) ? duration : undefined,
           accessTier,
           isPublished,
@@ -648,6 +670,60 @@ export function AdminKeyConceptsPage({
             />
           </label>
 
+          {/* Thumbnail Image Section */}
+          <div className="space-y-3 rounded-2xl border border-border bg-card p-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <ImageIcon className="h-4 w-4 text-primary" />
+                <span className="text-sm font-bold text-foreground">Lesson Thumbnail (optional)</span>
+              </div>
+              <span className="text-xs text-muted-foreground">Shown on Key Concepts card</span>
+            </div>
+            <Input
+              value={thumbnailUrl}
+              onChange={(e) => setThumbnailUrl(e.target.value)}
+              placeholder="Paste thumbnail image URL or click Upload below…"
+            />
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-border bg-card px-4 py-2.5 text-xs font-semibold hover:bg-muted transition">
+                <ImageIcon className="h-4 w-4" />
+                {uploadingThumbnail ? "Uploading Thumbnail…" : "Upload Thumbnail"}
+                <input
+                  type="file"
+                  className="hidden"
+                  accept="image/*"
+                  disabled={busy}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) void onUploadThumbnail(file);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+              {thumbnailUrl ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="text-accent hover:bg-accent/10"
+                  onClick={() => setThumbnailUrl("")}
+                >
+                  <X className="mr-1 h-3.5 w-3.5" />
+                  Remove Thumbnail
+                </Button>
+              ) : null}
+            </div>
+            {thumbnailUrl ? (
+              <div className="relative mt-2 max-w-xs rounded-xl border border-border bg-muted/20 p-2">
+                <img
+                  src={thumbnailUrl}
+                  alt="Thumbnail preview"
+                  className="max-h-36 rounded-lg object-contain"
+                />
+              </div>
+            ) : null}
+          </div>
+
           {/* Video Section */}
           <div className="space-y-2 rounded-2xl border border-border bg-card p-4">
             <div className="flex items-center gap-2">
@@ -725,7 +801,7 @@ export function AdminKeyConceptsPage({
               >
                 <ImageIcon className="h-3.5 w-3.5" />
                 <span>Image Note</span>
-                {thumbnailUrl.trim() ? (
+                {noteImageUrl.trim() ? (
                   <span className="h-2 w-2 rounded-full bg-[var(--accent-green)]" />
                 ) : null}
               </button>
@@ -802,8 +878,8 @@ export function AdminKeyConceptsPage({
                   Infographic / Diagram / Note Image
                 </span>
                 <Input
-                  value={thumbnailUrl}
-                  onChange={(e) => setThumbnailUrl(e.target.value)}
+                  value={noteImageUrl}
+                  onChange={(e) => setNoteImageUrl(e.target.value)}
                   placeholder="Paste image URL or click Upload below…"
                 />
                 <div className="flex flex-wrap items-center gap-3">
@@ -822,23 +898,23 @@ export function AdminKeyConceptsPage({
                       }}
                     />
                   </label>
-                  {thumbnailUrl ? (
+                  {noteImageUrl ? (
                     <Button
                       type="button"
                       size="sm"
                       variant="ghost"
                       className="text-accent hover:bg-accent/10"
-                      onClick={() => setThumbnailUrl("")}
+                      onClick={() => setNoteImageUrl("")}
                     >
                       <X className="mr-1 h-3.5 w-3.5" />
                       Remove Image
                     </Button>
                   ) : null}
                 </div>
-                {thumbnailUrl ? (
+                {noteImageUrl ? (
                   <div className="relative mt-2 max-w-sm rounded-xl border border-border bg-card p-2">
                     <img
-                      src={thumbnailUrl}
+                      src={noteImageUrl}
                       alt="Note preview"
                       className="max-h-48 rounded-lg object-contain"
                     />
