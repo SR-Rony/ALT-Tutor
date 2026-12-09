@@ -146,7 +146,7 @@ function LessonVideoModal({
   const pdfUrl = detail?.pdfUrl || lesson?.pdfUrl || null;
   const noteImageUrl = detail?.noteImageUrl || lesson?.noteImageUrl || null;
   const body = detail?.bodyMarkdown || lesson?.bodyMarkdown || null;
-  const inlinePdfUrl = pdfUrl ? getInlinePdfUrl(pdfUrl) : null;
+  const inlinePdfUrl = pdfUrl ? getInlinePdfUrl(pdfUrl, { cleanEmbed: true }) : null;
 
   const hasVideo = Boolean(videoUrl?.trim());
   const hasPdf = Boolean(inlinePdfUrl);
@@ -246,7 +246,10 @@ function LessonVideoModal({
             key={inlinePdfUrl}
             src={inlinePdfUrl}
             title={lesson?.title ?? "Lesson PDF"}
-            className={cn("w-full rounded-xl border border-border bg-white", tall ? "h-[65vh]" : "h-[55vh]")}
+            className={cn(
+              "w-full rounded-xl border border-border bg-white",
+              tall ? "h-[70vh] min-h-[500px]" : "h-[64vh] min-h-[440px]"
+            )}
           />
         </div>
       ) : null}
@@ -356,7 +359,7 @@ function LessonVideoModal({
             )}
           >
             {splitRatio !== "0-100" ? (
-              <div className="flex min-w-0 flex-col space-y-2">
+              <div className="flex min-w-0 flex-col space-y-2 lg:sticky lg:top-0 lg:self-start">
                 <div className="flex items-center gap-2">
                   <PlayCircle className="h-4 w-4 text-primary" />
                   <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">

@@ -1,5 +1,8 @@
 /** Cloudinary raw PDFs default to attachment; force inline display in browser embeds. */
-export function getInlinePdfUrl(url: string): string {
+export function getInlinePdfUrl(
+  url: string,
+  options?: { cleanEmbed?: boolean }
+): string {
   try {
     const parsed = new URL(url);
     if (parsed.hostname.includes("cloudinary.com") && parsed.pathname.includes("/upload/")) {
@@ -7,9 +10,15 @@ export function getInlinePdfUrl(url: string): string {
         parsed.pathname = parsed.pathname.replace("/upload/", "/upload/fl_attachment:false/");
       }
     }
+    if (options?.cleanEmbed && !parsed.hash) {
+      parsed.hash = "toolbar=0&navpanes=0&scrollbar=1&view=FitH";
+    }
     // VPS local media (/media/*.pdf) is served with Content-Disposition: inline — no transform needed.
     return parsed.toString();
   } catch {
+    if (options?.cleanEmbed && !url.includes("#")) {
+      return `${url}#toolbar=0&navpanes=0&scrollbar=1&view=FitH`;
+    }
     return url;
   }
 }

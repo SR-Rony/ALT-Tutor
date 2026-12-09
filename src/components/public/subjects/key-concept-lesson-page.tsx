@@ -261,7 +261,7 @@ export function KeyConceptLessonPage({ programSlug, lessonSlug }: Props) {
                 >
                   {/* Left Column: Video */}
                   {splitRatio !== "0-100" && (
-                    <div className="flex flex-col space-y-2">
+                    <div className="flex flex-col space-y-2 lg:sticky lg:top-24 lg:self-start">
                       <div className="flex items-center gap-2">
                         <PlayCircle className="h-4 w-4 text-primary" />
                         <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-muted-foreground">
@@ -371,9 +371,9 @@ export function KeyConceptLessonPage({ programSlug, lessonSlug }: Props) {
                             </div>
                             <iframe
                               key={lesson.pdfUrl!}
-                              src={getInlinePdfUrl(lesson.pdfUrl!)}
+                              src={getInlinePdfUrl(lesson.pdfUrl!, { cleanEmbed: true })}
                               title={lesson.title}
-                              className="h-[55vh] w-full rounded-xl border border-border bg-white"
+                              className="h-[64vh] min-h-[440px] w-full rounded-xl border border-border bg-white"
                             />
                           </div>
                         )}
@@ -496,9 +496,9 @@ export function KeyConceptLessonPage({ programSlug, lessonSlug }: Props) {
                       </div>
                       <iframe
                         key={lesson.pdfUrl!}
-                        src={getInlinePdfUrl(lesson.pdfUrl!)}
+                        src={getInlinePdfUrl(lesson.pdfUrl!, { cleanEmbed: true })}
                         title={lesson.title}
-                        className="h-[70vh] w-full rounded-xl border border-border bg-white"
+                        className="h-[72vh] min-h-[500px] w-full rounded-xl border border-border bg-white"
                       />
                     </div>
                   )}
