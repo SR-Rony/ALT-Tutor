@@ -1,11 +1,16 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
   BookOpen,
   Clock3,
+  Columns,
+  Download,
+  ExternalLink,
+  FileText,
+  ImageIcon,
   Loader2,
   Lock,
   PlayCircle,
@@ -15,7 +20,7 @@ import { GoldUnlockModal } from "@/components/public/questionbank/gold-unlock-mo
 import { PageLoader, SecureVideoPlayer } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { RichTextContent } from "@/components/ui/rich-text-content";
-import { looksLikeHtml } from "@/lib/rich-text";
+import { isRichTextEmpty, looksLikeHtml } from "@/lib/rich-text";
 import { getInlinePdfUrl } from "@/utils/pdf-viewer";
 import { ROUTES } from "@/constants";
 import { useKeyConceptLesson, useKeyConceptLessons } from "@/hooks";
@@ -103,6 +108,26 @@ function MarkdownBody({ text }: { text: string }) {
   );
 }
 
+function LessonThumb({ src, alt }: { src: string; alt: string }) {
+  const [imgSrc, setImgSrc] = useState(src);
+  useEffect(() => {
+    setImgSrc(src);
+  }, [src]);
+
+  return (
+    <Image
+      src={imgSrc}
+      alt={alt}
+      fill
+      className="object-cover"
+      unoptimized={imgSrc.startsWith("http")}
+      onError={() => {
+        if (imgSrc !== FALLBACK_THUMB) setImgSrc(FALLBACK_THUMB);
+      }}
+    />
+  );
+}
+
 function LessonVideoModal({
   open,
   onClose,
@@ -119,8 +144,135 @@ function LessonVideoModal({
   const detail = data?.lesson;
   const videoUrl = detail?.videoUrl || lesson?.videoUrl || null;
   const pdfUrl = detail?.pdfUrl || lesson?.pdfUrl || null;
-  const body = detail?.bodyMarkdown || null;
+  const noteImageUrl = detail?.noteImageUrl || lesson?.noteImageUrl || null;
+  const body = detail?.bodyMarkdown || lesson?.bodyMarkdown || null;
   const inlinePdfUrl = pdfUrl ? getInlinePdfUrl(pdfUrl) : null;
+
+  const hasVideo = Boolean(videoUrl?.trim());
+  const hasPdf = Boolean(inlinePdfUrl);
+  const hasText = !isRichTextEmpty(body);
+  const hasImage = Boolean(noteImageUrl?.trim());
+  const hasNotes = hasText || hasPdf || hasImage;
+  const noteCount = Number(hasText) + Number(hasPdf) + Number(hasImage);
+
+  const [splitRatio, setSplitRatio] = useState<"50-50" | "65-35" | "35-65" | "100-0" | "0-100">("50-50");
+  const [activeNoteTab, setActiveNoteTab] = useState<"text" | "pdf" | "image">("text");
+
+  useEffect(() => {
+    setSplitRatio("50-50");
+  }, [lesson?.id]);
+
+  useEffect(() => {
+    if (hasText) setActiveNoteTab("text");
+    else if (hasPdf) setActiveNoteTab("pdf");
+    else if (hasImage) setActiveNoteTab("image");
+  }, [lesson?.id, hasText, hasPdf, hasImage]);
+
+  const renderNoteTabs = () =>
+    noteCount > 1 ? (
+      <div className="inline-flex w-full rounded-xl border border-border bg-muted/40 p-1">
+        {hasText ? (
+          <button
+            type="button"
+            onClick={() => setActiveNoteTab("text")}
+            className={cn(
+              "flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition",
+              activeNoteTab === "text"
+                ? "bg-card text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            <FileText className="h-3.5 w-3.5" />
+            <span>Text Notes</span>
+          </button>
+        ) : null}
+        {hasPdf ? (
+          <button
+            type="button"
+            onClick={() => setActiveNoteTab("pdf")}
+            className={cn(
+              "flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition",
+              activeNoteTab === "pdf"
+                ? "bg-card text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>PDF</span>
+          </button>
+        ) : null}
+        {hasImage ? (
+          <button
+            type="button"
+            onClick={() => setActiveNoteTab("image")}
+            className={cn(
+              "flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition",
+              activeNoteTab === "image"
+                ? "bg-card text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            <ImageIcon className="h-3.5 w-3.5" />
+            <span>Image Note</span>
+          </button>
+        ) : null}
+      </div>
+    ) : null;
+
+  const renderNoteBody = (tall = false) => (
+    <div className="min-h-[360px] rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+      {activeNoteTab === "text" && hasText && body ? (
+        <div className="prose max-w-none text-foreground">
+          {looksLikeHtml(body) ? (
+            <RichTextContent html={body} className="text-base leading-relaxed text-foreground" />
+          ) : (
+            <MarkdownBody text={body} />
+          )}
+        </div>
+      ) : null}
+
+      {activeNoteTab === "pdf" && hasPdf && inlinePdfUrl ? (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-muted-foreground">Attached PDF</span>
+            <Button asChild size="sm" variant="outline">
+              <a href={pdfUrl!} target="_blank" rel="noopener noreferrer">
+                <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
+                Open PDF in new tab
+              </a>
+            </Button>
+          </div>
+          <iframe
+            key={inlinePdfUrl}
+            src={inlinePdfUrl}
+            title={lesson?.title ?? "Lesson PDF"}
+            className={cn("w-full rounded-xl border border-border bg-white", tall ? "h-[65vh]" : "h-[55vh]")}
+          />
+        </div>
+      ) : null}
+
+      {activeNoteTab === "image" && hasImage && noteImageUrl ? (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-muted-foreground">Infographic / Diagram Note</span>
+            <Button asChild size="sm" variant="outline">
+              <a href={noteImageUrl} target="_blank" rel="noopener noreferrer">
+                <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
+                View full resolution
+              </a>
+            </Button>
+          </div>
+          <div className="overflow-hidden rounded-xl border border-border bg-muted/10 p-2 text-center">
+            <img
+              src={noteImageUrl}
+              alt={lesson?.title ?? "Lesson image note"}
+              className={cn("mx-auto w-auto max-w-full rounded-lg object-contain", tall ? "max-h-[65vh]" : "max-h-[55vh]")}
+            />
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
 
   return (
     <AdminModal
@@ -128,48 +280,115 @@ function LessonVideoModal({
       title={lesson?.title ?? "Lesson"}
       description={lesson?.summary || undefined}
       onClose={onClose}
-      className="sm:max-w-3xl"
+      className="sm:max-w-[94vw] xl:max-w-7xl"
       footer={
-        <div className="flex justify-end">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {slug ? (
+            <Button asChild variant="ghost" size="sm">
+              <Link href={ROUTES.subjectKeyConceptLesson(programSlug, slug)}>
+                <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
+                Open full page
+              </Link>
+            </Button>
+          ) : (
+            <span />
+          )}
           <Button type="button" variant="outline" size="pill" onClick={onClose}>
             Close
           </Button>
         </div>
       }
     >
-      {isLoading && !detail && !videoUrl && !pdfUrl ? (
+      {isLoading && !detail && !hasVideo && !hasNotes ? (
         <div className="flex min-h-[12rem] flex-col items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
           <Loader2 className="h-6 w-6 animate-spin text-primary" aria-hidden />
           Loading lesson…
         </div>
-      ) : null}
-
-      {error ? (
+      ) : error ? (
         <p className="text-sm text-accent">
           {(error as unknown as ApiError)?.message || "Could not load this lesson."}
         </p>
-      ) : null}
+      ) : hasVideo && hasNotes ? (
+        <div className="space-y-4">
+          {/* Layout Sizing Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-muted/20 px-4 py-2.5">
+            <div className="flex items-center gap-2">
+              <Columns className="h-4 w-4 text-primary" />
+              <span className="text-xs font-bold text-foreground sm:text-sm">Layout Sizing</span>
+              <span className="hidden text-xs text-muted-foreground sm:inline">
+                (Video & Notes Side-by-Side)
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  ["50-50", "50:50"],
+                  ["65-35", "Large Video"],
+                  ["35-65", "Large Notes"],
+                  ["100-0", "Video Only"],
+                  ["0-100", "Notes Only"],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setSplitRatio(id)}
+                  className={cn(
+                    "rounded-lg px-2.5 py-1 text-xs font-semibold transition",
+                    splitRatio === id
+                      ? "bg-primary text-white shadow-sm"
+                      : "bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
 
-      {!error && inlinePdfUrl ? (
-        <iframe
-          key={inlinePdfUrl}
-          src={inlinePdfUrl}
-          title={lesson?.title ?? "Lesson PDF"}
-          className="h-[70vh] w-full rounded-xl border border-border bg-white"
-        />
-      ) : null}
+          <div
+            className={cn(
+              "grid gap-5 transition-all",
+              splitRatio === "50-50" && "grid-cols-1 lg:grid-cols-2",
+              splitRatio === "65-35" && "grid-cols-1 lg:grid-cols-[1.75fr_1fr]",
+              splitRatio === "35-65" && "grid-cols-1 lg:grid-cols-[1fr_1.75fr]",
+              (splitRatio === "100-0" || splitRatio === "0-100") && "grid-cols-1"
+            )}
+          >
+            {splitRatio !== "0-100" ? (
+              <div className="flex min-w-0 flex-col space-y-2">
+                <div className="flex items-center gap-2">
+                  <PlayCircle className="h-4 w-4 text-primary" />
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    Video Lesson
+                  </h3>
+                </div>
+                <VideoEmbed url={videoUrl!} title={lesson?.title ?? "Lesson video"} />
+              </div>
+            ) : null}
 
-      {!error && videoUrl ? <VideoEmbed url={videoUrl} title={lesson?.title ?? "Lesson video"} /> : null}
-
-      {!error && !isLoading && !videoUrl && !pdfUrl && body ? (
-        looksLikeHtml(body) ? (
-          <RichTextContent html={body} className="text-base leading-relaxed text-foreground" />
-        ) : (
-          <MarkdownBody text={body} />
-        )
-      ) : null}
-
-      {!error && !isLoading && !videoUrl && !pdfUrl && !body ? (
+            {splitRatio !== "100-0" ? (
+              <div className="flex min-w-0 flex-col space-y-2.5">
+                <div className="flex items-center gap-2">
+                  <FileText className="h-4 w-4 text-primary" />
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    Notes (Text / PDF / Image)
+                  </h3>
+                </div>
+                {renderNoteTabs()}
+                {renderNoteBody(false)}
+              </div>
+            ) : null}
+          </div>
+        </div>
+      ) : hasVideo ? (
+        <VideoEmbed url={videoUrl!} title={lesson?.title ?? "Lesson video"} />
+      ) : hasNotes ? (
+        <div className="space-y-3">
+          {renderNoteTabs()}
+          {renderNoteBody(true)}
+        </div>
+      ) : (
         <div className="rounded-xl border border-dashed border-border bg-muted/20 px-4 py-10 text-center">
           <PlayCircle className="mx-auto h-8 w-8 text-muted-foreground" aria-hidden />
           <p className="mt-3 text-sm text-muted-foreground">
@@ -183,17 +402,7 @@ function LessonVideoModal({
             <p className="mt-4 text-left text-sm text-foreground">{lesson.summary}</p>
           ) : null}
         </div>
-      ) : null}
-
-      {!error && body && (videoUrl || pdfUrl) ? (
-        <div className="mt-4 border-t border-border pt-4">
-          {looksLikeHtml(body) ? (
-            <RichTextContent html={body} className="text-base leading-relaxed text-foreground" />
-          ) : (
-            <MarkdownBody text={body} />
-          )}
-        </div>
-      ) : null}
+      )}
     </AdminModal>
   );
 }
@@ -322,13 +531,7 @@ export function KeyConceptsPage({ programSlug }: Props) {
                       )}
                     >
                       <div className="relative h-28 w-full bg-primary-muted sm:h-32">
-                        <Image
-                          src={thumb}
-                          alt={lesson.title}
-                          fill
-                          className="object-cover"
-                          unoptimized={thumb.startsWith("http")}
-                        />
+                        <LessonThumb src={thumb} alt={lesson.title} />
                         {locked ? (
                           <div className="absolute inset-0 flex items-center justify-center bg-[#0f172a]/45">
                             <Lock className="h-6 w-6 text-white" aria-hidden />
