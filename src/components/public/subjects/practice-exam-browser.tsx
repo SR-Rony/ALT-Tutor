@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
+  ArrowRight,
   BookOpen,
   ChevronRight,
   Clock,
@@ -59,7 +60,7 @@ function PaperRowList({
   const sorted = useMemo(() => sortTemplates(papers), [papers]);
 
   return (
-    <div className="space-y-2.5">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       {sorted.map((template) => {
         const locked = Boolean(template.locked);
         const badge = normalizeAccessBadge(template.accessTier);
@@ -70,30 +71,28 @@ function PaperRowList({
         return (
           <article
             key={template.id}
-            className={cn(
-              "flex flex-col gap-3 rounded-xl border border-border border-l-4 bg-card p-4 shadow-sm transition hover:border-primary/30 sm:flex-row sm:items-center sm:justify-between",
-              isWritten ? "border-l-[#1d4ed8]" : "border-l-accent"
-            )}
+            className="group flex h-full flex-col justify-between rounded-2xl border border-border/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.06)] transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-[0_12px_28px_-14px_rgba(24,119,242,0.28)]"
           >
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h4 className="text-base font-bold text-foreground">{template.title}</h4>
-                <span
-                  className={cn(
-                    "rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase",
-                    isWritten ? "bg-[#eff6ff] text-[#1d4ed8]" : "bg-primary-muted text-primary"
-                  )}
-                >
-                  {modeLabel}
-                </span>
-                {isWritten ? (
-                  <span className="rounded-md bg-[#f8fafc] px-1.5 py-0.5 text-[10px] font-bold uppercase text-slate-600">
-                    {template.writtenStyle === "PER_QUESTION" ? "Per question" : "Full paper"}
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span
+                    className={cn(
+                      "rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide",
+                      isWritten ? "bg-[#eff6ff] text-[#1d4ed8]" : "bg-primary-muted text-primary"
+                    )}
+                  >
+                    {modeLabel}
                   </span>
-                ) : null}
+                  {isWritten ? (
+                    <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-slate-600">
+                      {template.writtenStyle === "PER_QUESTION" ? "Per question" : "Full paper"}
+                    </span>
+                  ) : null}
+                </div>
                 <span
                   className={cn(
-                    "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase text-white",
+                    "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white",
                     tierBadgeClass(badge)
                   )}
                 >
@@ -101,41 +100,52 @@ function PaperRowList({
                   {tierLabel(badge)}
                 </span>
               </div>
+
+              <h4 className="mt-3.5 text-lg font-bold leading-snug text-foreground group-hover:text-primary">
+                {template.title}
+              </h4>
+
               {template.description ? (
-                <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">
+                <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
                   {template.description}
                 </p>
               ) : null}
-              <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-muted-foreground">
-                <span className="inline-flex items-center gap-1">
-                  <HelpCircle className="h-3.5 w-3.5" aria-hidden />
+
+              <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border/60 pt-3 text-xs font-medium text-muted-foreground">
+                <span className="inline-flex items-center gap-1 rounded-md bg-muted/60 px-2 py-1">
+                  <HelpCircle className="h-3.5 w-3.5 text-primary/80" aria-hidden />
                   {template.totalQuestions} question{template.totalQuestions === 1 ? "" : "s"}
                 </span>
-                <span className="inline-flex items-center gap-1">
-                  <Clock className="h-3.5 w-3.5" aria-hidden />
+                <span className="inline-flex items-center gap-1 rounded-md bg-muted/60 px-2 py-1">
+                  <Clock className="h-3.5 w-3.5 text-primary/80" aria-hidden />
                   {template.durationMin} mins
                 </span>
                 {template.passMarkPercent != null ? (
-                  <span>Pass {template.passMarkPercent}%</span>
+                  <span className="inline-flex items-center rounded-md bg-muted/60 px-2 py-1">
+                    Pass {template.passMarkPercent}%
+                  </span>
                 ) : null}
-              </p>
+              </div>
             </div>
 
-            <div className="flex w-full shrink-0 sm:w-auto sm:min-w-[8.5rem]">
+            <div className="mt-5">
               {locked ? (
                 <Button
                   type="button"
                   variant="outline"
                   size="pill"
-                  className="w-full border-[#d4a017]/50 text-[#9a3412]"
+                  className="w-full border-[#d4a017]/50 text-[#9a3412] hover:bg-[#fffbeb]"
                   onClick={() => onUnlock(template)}
                 >
                   <Lock className="h-3.5 w-3.5" aria-hidden />
                   Unlock {tierLabel(badge)}
                 </Button>
               ) : (
-                <Button asChild size="pill" className="w-full">
-                  <Link href={takeHref}>Start</Link>
+                <Button asChild size="pill" className="w-full font-semibold">
+                  <Link href={takeHref} className="inline-flex items-center justify-center gap-1.5">
+                    <span>Start</span>
+                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
+                  </Link>
                 </Button>
               )}
             </div>
