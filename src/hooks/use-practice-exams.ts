@@ -7,6 +7,7 @@ import { useAppSelector } from "@/store";
 import type {
   CreatePracticeExamTemplateInput,
   GradeWrittenPracticeInput,
+  RenamePracticeExamGroupInput,
   StartPracticeExamInput,
   UpdatePracticeExamTemplateInput,
 } from "@/types/practice-exam.types";
@@ -237,6 +238,17 @@ export function useSaveMarkedScript() {
         publish?: boolean;
       };
     }) => practiceExamsService.saveMarkedScript(attemptId, payload),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.practiceExams.all });
+    },
+  });
+}
+
+export function useRenamePracticeExamGroup() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: RenamePracticeExamGroupInput) =>
+      practiceExamsService.renameGroup(payload),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: queryKeys.practiceExams.all });
     },

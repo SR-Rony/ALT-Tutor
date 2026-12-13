@@ -45,6 +45,7 @@ import {
   useCreatePracticeExamTemplate,
   useDeletePracticeExamTemplate,
   useDeleteQbQuestion,
+  useRenamePracticeExamGroup,
   useUpdatePracticeExamTemplate,
 } from "@/hooks";
 import { normalizeAccessBadge, tierLabel } from "@/lib/access-tier";
@@ -278,6 +279,7 @@ export function AdminPracticeExamsPage({
   const createTemplate = useCreatePracticeExamTemplate();
   const updateTemplate = useUpdatePracticeExamTemplate();
   const deleteTemplate = useDeletePracticeExamTemplate();
+  const renameGroup = useRenamePracticeExamGroup();
 
   const templates = useMemo(() => data?.templates ?? [], [data?.templates]);
 
@@ -287,6 +289,8 @@ export function AdminPracticeExamsPage({
   const [statusFilter, setStatusFilter] = useState<ListStatusFilter>("ALL");
 
   const [title, setTitle] = useState("");
+  const [chapterName, setChapterName] = useState("");
+  const [topicName, setTopicName] = useState("");
   const [description, setDescription] = useState("");
   const [examType, setExamType] = useState<PracticeExamType>("TOPIC_QUIZ");
   const [mode, setMode] = useState<PracticeExamMode>("MCQ");
@@ -308,6 +312,12 @@ export function AdminPracticeExamsPage({
   const [editSlug, setEditSlug] = useState("");
   const [expandedExamIds, setExpandedExamIds] = useState<Set<string>>(new Set());
   const [dropdownActionExam, setDropdownActionExam] = useState<PracticeExamTemplate | null>(null);
+  const [renameModalOpen, setRenameModalOpen] = useState(false);
+  const [renameType, setRenameType] = useState<PracticeExamType>("TOPIC_QUIZ");
+  const [renameOldChapter, setRenameOldChapter] = useState("");
+  const [renameNewChapter, setRenameNewChapter] = useState("");
+  const [renameOldTopic, setRenameOldTopic] = useState("");
+  const [renameNewTopic, setRenameNewTopic] = useState("");
 
   const toggleExpandExam = (id: string) => {
     setExpandedExamIds((prev) => {
@@ -625,6 +635,8 @@ export function AdminPracticeExamsPage({
   const resetForm = (preset?: { mode?: PracticeExamMode; type?: PracticeExamType }) => {
     setEditId(null);
     setTitle("");
+    setChapterName("");
+    setTopicName("");
     setDescription("");
     setEditSlug("");
     setExamType(preset?.type ?? "TOPIC_QUIZ");
@@ -652,6 +664,8 @@ export function AdminPracticeExamsPage({
     setEditId(item.id);
     setDraftExamId(item.id);
     setTitle(item.title);
+    setChapterName(item.chapterName ?? "");
+    setTopicName(item.topicName ?? "");
     setDescription(item.description ?? "");
     setEditSlug(item.slug);
     setExamType(item.type ?? "TOPIC_QUIZ");
@@ -677,6 +691,8 @@ export function AdminPracticeExamsPage({
     setEditId(null);
     setDraftExamId(crypto.randomUUID());
     setTitle(`${item.title} (Copy)`);
+    setChapterName(item.chapterName ?? "");
+    setTopicName(item.topicName ?? "");
     setDescription(item.description ?? "");
     setEditSlug(slugify(`${item.slug}-copy`));
     setExamType(item.type ?? "TOPIC_QUIZ");
@@ -735,6 +751,8 @@ export function AdminPracticeExamsPage({
     const payload = {
       title: title.trim(),
       slug,
+      chapterName: chapterName.trim() || null,
+      topicName: examType === "TOPIC_QUIZ" ? topicName.trim() || null : null,
       description: description.trim(),
       type: examType,
       mode,
@@ -865,6 +883,24 @@ export function AdminPracticeExamsPage({
                   <Link href={ROUTES.admin.practiceExamMarking}>Written Marking</Link>
                 </Button>
               ) : null}
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={!effectiveProgramId || templates.length === 0}
+                onClick={() => {
+                  const defaultType = typeFilter === "ALL" ? "TOPIC_QUIZ" : typeFilter;
+                  setRenameType(defaultType);
+                  setRenameOldChapter("");
+                  setRenameNewChapter("");
+                  setRenameOldTopic("");
+                  setRenameNewTopic("");
+                  setRenameModalOpen(true);
+                }}
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                Rename Chapter / Topic / Mock
+              </Button>
               <Button
                 type="button"
                 size="sm"
@@ -1149,6 +1185,16 @@ export function AdminPracticeExamsPage({
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <p className="font-semibold text-foreground">{item.title}</p>
+                          {item.chapterName ? (
+                            <span className="rounded-md border border-primary/30 bg-primary/5 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                              {item.chapterName}
+                            </span>
+                          ) : null}
+                          {item.type === "TOPIC_QUIZ" && item.topicName ? (
+                            <span className="rounded-md border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700">
+                              {item.topicName}
+                            </span>
+                          ) : null}
                           <span className="rounded-md border border-border bg-muted/60 px-1.5 py-0.5 text-[10px] font-bold uppercase text-foreground">
                             {practiceExamTypeLabel(item.type)}
                           </span>
@@ -1651,12 +1697,71 @@ export function AdminPracticeExamsPage({
             </div>
           ) : null}
 
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block space-y-1.5">
+              <span className="text-sm font-semibold">
+                {examType === "MOCK" ? "Mock/Model Test Name" : "Chapter Name"}
+              </span>
+              <Input
+                list="pe-chapter-suggestions"
+                value={chapterName}
+                onChange={(e) => setChapterName(e.target.value)}
+                placeholder={
+                  examType === "MOCK"
+                    ? "e.g. Mock/Model-1"
+                    : examType === "LADDER"
+                      ? "e.g. Chapter-1 Motion, Force and Energy"
+                      : "e.g. Motion, Forces and Energy"
+                }
+              />
+              <datalist id="pe-chapter-suggestions">
+                {[
+                  ...new Set(
+                    templates
+                      .filter((t) => (t.type ?? "TOPIC_QUIZ") === examType && t.chapterName)
+                      .map((t) => t.chapterName as string)
+                  ),
+                ].map((name) => (
+                  <option key={name} value={name} />
+                ))}
+              </datalist>
+            </label>
+
+            {examType === "TOPIC_QUIZ" ? (
+              <label className="block space-y-1.5">
+                <span className="text-sm font-semibold">Topic Name</span>
+                <Input
+                  list="pe-topic-suggestions"
+                  value={topicName}
+                  onChange={(e) => setTopicName(e.target.value)}
+                  placeholder="e.g. 1.1 Physical Quantities"
+                />
+                <datalist id="pe-topic-suggestions">
+                  {[
+                    ...new Set(
+                      templates
+                        .filter(
+                          (t) =>
+                            (t.type ?? "TOPIC_QUIZ") === "TOPIC_QUIZ" &&
+                            t.topicName &&
+                            (!chapterName.trim() || t.chapterName === chapterName.trim())
+                        )
+                        .map((t) => t.topicName as string)
+                    ),
+                  ].map((name) => (
+                    <option key={name} value={name} />
+                  ))}
+                </datalist>
+              </label>
+            ) : null}
+          </div>
+
           <label className="block space-y-1.5">
-            <span className="text-sm font-semibold">Title</span>
+            <span className="text-sm font-semibold">Paper Name (Title)</span>
             <Input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Linear Equations Quiz"
+              placeholder="e.g. Paper-11"
             />
           </label>
 
@@ -2549,6 +2654,154 @@ export function AdminPracticeExamsPage({
         <p className="text-sm text-foreground">
           Delete <strong>{deleteTarget?.title}</strong>?
         </p>
+      </AdminModal>
+
+      <AdminModal
+        open={renameModalOpen}
+        title="Rename Chapter, Topic, or Mock/Model Test"
+        description="Update a group name across all matching papers in this program."
+        onClose={() => !renameGroup.isPending && setRenameModalOpen(false)}
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={renameGroup.isPending}
+              onClick={() => setRenameModalOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              disabled={
+                renameGroup.isPending ||
+                !effectiveProgramId ||
+                (!renameNewChapter.trim() && !renameNewTopic.trim())
+              }
+              onClick={async () => {
+                if (!effectiveProgramId) return;
+                await renameGroup.mutateAsync({
+                  programId: effectiveProgramId,
+                  type: renameType,
+                  ...(renameOldChapter ? { oldChapterName: renameOldChapter } : {}),
+                  ...(renameNewChapter.trim() ? { newChapterName: renameNewChapter.trim() } : {}),
+                  ...(renameType === "TOPIC_QUIZ" && renameOldTopic
+                    ? { oldTopicName: renameOldTopic }
+                    : {}),
+                  ...(renameType === "TOPIC_QUIZ" && renameNewTopic.trim()
+                    ? { newTopicName: renameNewTopic.trim() }
+                    : {}),
+                });
+                setRenameModalOpen(false);
+              }}
+            >
+              {renameGroup.isPending ? "Saving…" : "Apply Rename"}
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-3">
+          <label className="block space-y-1.5">
+            <span className="text-sm font-semibold">Category</span>
+            <select
+              value={renameType}
+              onChange={(e) => {
+                setRenameType(e.target.value as PracticeExamType);
+                setRenameOldChapter("");
+                setRenameOldTopic("");
+              }}
+              className="flex h-10 w-full rounded-xl border border-border bg-card px-3 text-sm"
+            >
+              {PRACTICE_EXAM_CATEGORIES.map((cat) => (
+                <option key={cat.id} value={cat.id}>
+                  {cat.label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="block space-y-1.5">
+            <span className="text-sm font-semibold">
+              {renameType === "MOCK" ? "Existing Mock/Model Test" : "Existing Chapter"}
+            </span>
+            <select
+              value={renameOldChapter}
+              onChange={(e) => {
+                setRenameOldChapter(e.target.value);
+                setRenameNewChapter(e.target.value);
+                setRenameOldTopic("");
+              }}
+              className="flex h-10 w-full rounded-xl border border-border bg-card px-3 text-sm"
+            >
+              <option value="">Select…</option>
+              {[
+                ...new Set(
+                  templates
+                    .filter((t) => (t.type ?? "TOPIC_QUIZ") === renameType && t.chapterName)
+                    .map((t) => t.chapterName as string)
+                ),
+              ].map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="block space-y-1.5">
+            <span className="text-sm font-semibold">
+              {renameType === "MOCK" ? "New Mock/Model Test Name" : "New Chapter Name"}
+            </span>
+            <Input
+              value={renameNewChapter}
+              onChange={(e) => setRenameNewChapter(e.target.value)}
+              placeholder="Leave blank to keep unchanged"
+            />
+          </label>
+
+          {renameType === "TOPIC_QUIZ" ? (
+            <>
+              <label className="block space-y-1.5">
+                <span className="text-sm font-semibold">Existing Topic (optional)</span>
+                <select
+                  value={renameOldTopic}
+                  onChange={(e) => {
+                    setRenameOldTopic(e.target.value);
+                    setRenameNewTopic(e.target.value);
+                  }}
+                  className="flex h-10 w-full rounded-xl border border-border bg-card px-3 text-sm"
+                >
+                  <option value="">All / none</option>
+                  {[
+                    ...new Set(
+                      templates
+                        .filter(
+                          (t) =>
+                            (t.type ?? "TOPIC_QUIZ") === "TOPIC_QUIZ" &&
+                            t.topicName &&
+                            (!renameOldChapter || t.chapterName === renameOldChapter)
+                        )
+                        .map((t) => t.topicName as string)
+                    ),
+                  ].map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block space-y-1.5">
+                <span className="text-sm font-semibold">New Topic Name</span>
+                <Input
+                  value={renameNewTopic}
+                  onChange={(e) => setRenameNewTopic(e.target.value)}
+                  placeholder="Leave blank to keep unchanged"
+                />
+              </label>
+            </>
+          ) : null}
+        </div>
       </AdminModal>
     </>
   );

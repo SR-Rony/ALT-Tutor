@@ -135,6 +135,7 @@ export {
   useAttachWrittenPracticeAnswerFiles,
   useConvertScriptPages,
   useSaveMarkedScript,
+  useRenamePracticeExamGroup,
 } from "./use-practice-exams";
 export {
   useKeyConceptLessons,

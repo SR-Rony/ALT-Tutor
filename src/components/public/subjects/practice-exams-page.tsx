@@ -17,7 +17,7 @@ import {
   type PracticeExamType,
 } from "@/types/practice-exam.types";
 import { cn } from "@/utils";
-import { PracticeExamTemplateList } from "./practice-exam-template-list";
+import { PracticeExamBrowser } from "./practice-exam-browser";
 import { ResourceGridSkeleton } from "./resource-grid-skeleton";
 import { ResourceHero, SubjectBreadcrumbNav, useSubjectBreadcrumbs } from "./";
 import { useProgramContext } from "./use-program-context";
@@ -42,6 +42,8 @@ export function PracticeExamsPage({ programSlug }: Props) {
   const { data: history = [] } = usePracticeExamHistory(programSlug);
   const [categoryFilter, setCategoryFilter] = useState<PracticeExamType>("TOPIC_QUIZ");
   const [formatFilter, setFormatFilter] = useState<PracticeExamMode | "ANY">("ANY");
+  const [selectedChapter, setSelectedChapter] = useState<string | null>(null);
+  const [selectedTopic, setSelectedTopic] = useState<string | null>(null);
   const [unlockOpen, setUnlockOpen] = useState(false);
   const [unlockTarget, setUnlockTarget] = useState<{
     title: string;
@@ -153,7 +155,11 @@ export function PracticeExamsPage({ programSlug }: Props) {
                 <button
                   key={cat.id}
                   type="button"
-                  onClick={() => setCategoryFilter(cat.id)}
+                  onClick={() => {
+                    setCategoryFilter(cat.id);
+                    setSelectedChapter(null);
+                    setSelectedTopic(null);
+                  }}
                   className={cn(
                     "group flex flex-col items-start justify-between rounded-2xl border p-5 text-left transition-all",
                     isSelected
@@ -259,9 +265,14 @@ export function PracticeExamsPage({ programSlug }: Props) {
             {isLoading ? (
               <ResourceGridSkeleton count={3} columns="2" />
             ) : (
-              <PracticeExamTemplateList
+              <PracticeExamBrowser
                 programSlug={programSlug}
+                category={categoryFilter}
                 templates={filtered}
+                selectedChapter={selectedChapter}
+                selectedTopic={selectedTopic}
+                onSelectChapter={setSelectedChapter}
+                onSelectTopic={setSelectedTopic}
                 emptyLabel={emptyLabel}
                 onUnlock={openUnlock}
               />

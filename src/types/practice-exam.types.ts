@@ -52,6 +52,8 @@ export type PracticeExamTemplate = {
   title: string;
   slug: string;
   description?: string | null;
+  chapterName?: string | null;
+  topicName?: string | null;
   type: PracticeExamType;
   typeLabel?: string;
   mode?: PracticeExamMode;
@@ -252,6 +254,8 @@ export type CreatePracticeExamTemplateInput = {
   title: string;
   slug: string;
   description?: string;
+  chapterName?: string | null;
+  topicName?: string | null;
   type: PracticeExamType;
   mode?: PracticeExamMode;
   writtenStyle?: PracticeExamWrittenStyle;
@@ -270,4 +274,13 @@ export type UpdatePracticeExamTemplateInput = Partial<
   Omit<CreatePracticeExamTemplateInput, "programId">
 > & {
   passMarkPercent?: number | null;
+};
+
+export type RenamePracticeExamGroupInput = {
+  programId: string;
+  type: PracticeExamType;
+  oldChapterName?: string;
+  newChapterName?: string;
+  oldTopicName?: string;
+  newTopicName?: string;
 };

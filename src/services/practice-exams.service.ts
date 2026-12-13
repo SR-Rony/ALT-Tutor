@@ -8,6 +8,7 @@ import type {
   PracticeExamProgramList,
   PracticeExamTemplate,
   PracticeExamTemplateDetail,
+  RenamePracticeExamGroupInput,
   SavePracticeExamAnswerFilesResult,
   SavePracticeExamAnswerResult,
   StartPracticeExamInput,
@@ -129,6 +130,15 @@ export const practiceExamsService = {
   async deleteTemplate(id: string): Promise<{ message: string }> {
     const response = await apiClient.delete<{ message: string }>(
       `/practice-exams/admin/templates/${id}`
+    );
+    return response.data;
+  },
+  async renameGroup(
+    payload: RenamePracticeExamGroupInput
+  ): Promise<{ updatedCount: number }> {
+    const response = await apiClient.patch<{ updatedCount: number }>(
+      "/practice-exams/admin/groups/rename",
+      payload
     );
     return response.data;
   },
