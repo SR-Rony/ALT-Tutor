@@ -738,7 +738,12 @@ export function AdminPracticeExamsPage({
     }
     setActionError(null);
 
-    const slug = (editSlug || slugify(title)).trim();
+    const slugParts = [
+      chapterName.trim(),
+      examType === "TOPIC_QUIZ" ? topicName.trim() : "",
+      title.trim(),
+    ].filter(Boolean);
+    const slug = (editSlug || slugify(slugParts.join("-")) || slugify(title)).trim();
     const blueprint = [
       {
         ...(topicId ? { topicId } : {}),
