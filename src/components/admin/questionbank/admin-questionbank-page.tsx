@@ -18,6 +18,7 @@ import {
   RefreshCw,
   Trash2,
 } from "lucide-react";
+import type { CourseLinkedProgram } from "@/components/admin/key-concepts/admin-key-concepts-page";
 import { AdminIconAction } from "@/components/admin/shared/admin-icon-action";
 import { AdminAddUserButton } from "@/components/admin/shared/admin-add-user-modal";
 import { AdminModal } from "@/components/admin/shared/admin-modal";
@@ -81,10 +82,18 @@ function studySetSerialLabel(topicNumber: number, studySetIndex: number) {
   return `${topicNumber}.${studySetIndex + 1}`;
 }
 
-export function AdminQuestionbankPage() {
+export function AdminQuestionbankPage({
+  embedded = false,
+  linkedPrograms,
+}: {
+  embedded?: boolean;
+  linkedPrograms?: CourseLinkedProgram[];
+} = {}) {
   const searchParams = useSearchParams();
   const { data: subjectsTree = [] } = useAdminSubjectsTree();
 
+  const useLinkedOnly = Boolean(linkedPrograms);
+  const [linkedProgramId, setLinkedProgramId] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [subjectId, setSubjectId] = useState("");
   const [programId, setProgramId] = useState("");
@@ -117,8 +126,12 @@ export function AdminQuestionbankPage() {
     return subject?.programs ?? [];
   }, [subjects, effectiveSubjectId]);
 
-  const effectiveProgramId = programId || programs[0]?.id || "";
-  const selectedProgram = programs.find((p) => p.id === effectiveProgramId) ?? programs[0];
+  const effectiveProgramId = useLinkedOnly
+    ? linkedProgramId || linkedPrograms?.[0]?.id || ""
+    : programId || programs[0]?.id || "";
+  const selectedProgram = useLinkedOnly
+    ? linkedPrograms?.find((p) => p.id === effectiveProgramId) ?? linkedPrograms?.[0]
+    : programs.find((p) => p.id === effectiveProgramId) ?? programs[0];
   const { data: topics = [], isLoading, error, refetch, isFetching } = useAdminQuestionbank(
     effectiveProgramId || undefined
   );
@@ -353,7 +366,18 @@ export function AdminQuestionbankPage() {
     }
   };
 
-  if (isLoading && topics.length === 0 && programs.length > 0) {
+  if (useLinkedOnly && (!linkedPrograms || linkedPrograms.length === 0)) {
+    return (
+      <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-12 text-center">
+        <p className="text-sm font-semibold text-foreground">No subjects linked to this course yet</p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Link at least one subject under the Subjects tab first to manage its Question Bank.
+        </p>
+      </div>
+    );
+  }
+
+  if (isLoading && topics.length === 0 && (useLinkedOnly ? (linkedPrograms?.length ?? 0) > 0 : programs.length > 0)) {
     return (
       <div className="space-y-6">
         <PageHeader
@@ -424,24 +448,44 @@ export function AdminQuestionbankPage() {
             </div>
           </div>
 
-          <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-            <span>Manage structure:</span>
-            <Link href={ROUTES.admin.categories} className="font-semibold text-primary hover:underline">
-              Curricula
-            </Link>
-            <Link href={ROUTES.admin.qbSubjects} className="font-semibold text-primary hover:underline">
-              Subjects
-            </Link>
-            <span className="hidden text-border sm:inline">·</span>
-            <span className="inline-flex flex-wrap items-center gap-1.5">
-              Access:
-              {ACCESS_TIER_ORDER.map((tier) => (
-                <AccessBadgePill key={tier} badge={tier} />
-              ))}
-            </span>
-          </div>
+          {!embedded ? (
+            <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+              <span>Manage structure:</span>
+              <Link href={ROUTES.admin.categories} className="font-semibold text-primary hover:underline">
+                Curricula
+              </Link>
+              <Link href={ROUTES.admin.qbSubjects} className="font-semibold text-primary hover:underline">
+                Subjects
+              </Link>
+              <span className="hidden text-border sm:inline">·</span>
+              <span className="inline-flex flex-wrap items-center gap-1.5">
+                Access:
+                {ACCESS_TIER_ORDER.map((tier) => (
+                  <AccessBadgePill key={tier} badge={tier} />
+                ))}
+              </span>
+            </div>
+          ) : null}
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          {useLinkedOnly ? (
+            <label className="block max-w-md space-y-1.5">
+              <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                Subject
+              </span>
+              <select
+                value={effectiveProgramId}
+                onChange={(e) => setLinkedProgramId(e.target.value)}
+                className="flex h-10 w-full rounded-xl border border-border bg-card px-3 text-sm"
+              >
+                {(linkedPrograms ?? []).map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.subjectName} — {p.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2">
             <label className="block space-y-1.5">
               <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 Curriculum
@@ -485,6 +529,7 @@ export function AdminQuestionbankPage() {
               </select>
             </label>
           </div>
+          )}
 
           {error ? (
             <p className="mt-2 text-sm text-accent">{(error as unknown as ApiError)?.message}</p>

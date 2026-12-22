@@ -12,7 +12,6 @@ import {
   Upload,
   XCircle,
 } from "lucide-react";
-import { CourseCurriculumManager } from "@/components/curriculum/course-curriculum-manager";
 import { CourseQuestionbankStep } from "@/components/admin/courses/course-questionbank-step";
 import { AdminAddUserButton } from "@/components/admin/shared/admin-add-user-modal";
 import { PageHeader, PageLoader } from "@/components/shared";
@@ -35,12 +34,15 @@ import type { ApiError, CourseLevel, CourseStatus } from "@/types";
 import { cn } from "@/utils";
 
 type Props = { courseId: string };
-type TabId = "overview" | "curriculum" | "programs" | "publish";
+type TabId = "overview" | "programs" | "publish";
 
 const STEPS: { id: TabId; label: string; hint: string }[] = [
   { id: "overview", label: "Overview", hint: "Basics & description" },
-  { id: "curriculum", label: "Curriculum", hint: "Chapters & lessons" },
-  { id: "programs", label: "Questionbank", hint: "Subjects & practice" },
+  {
+    id: "programs",
+    label: "Course Resources",
+    hint: "Key Concept, Question Bank, Past Papers, Practice Exam",
+  },
   { id: "publish", label: "Preview & publish", hint: "Go live" },
 ];
 
@@ -148,15 +150,10 @@ export function AdminCourseCurriculumPage({ courseId }: Props) {
         form.categoryId &&
         form.teacherId
     );
-    const curriculumOk = Boolean(
-      readiness?.checks?.find((c) => c.id === "publishedLesson")?.ok ||
-        (course?._count?.chapters ?? 0) > 0
-    );
     const programsOk = programLinks.length > 0;
     const publishOk = Boolean(readiness?.ready) || String(course?.status).toUpperCase() === "PUBLISHED";
     return {
       overview: overviewOk,
-      curriculum: curriculumOk,
       programs: programsOk,
       publish: publishOk,
     } satisfies Record<TabId, boolean>;
@@ -669,10 +666,6 @@ export function AdminCourseCurriculumPage({ courseId }: Props) {
             </div>
           </details>
         </div>
-      ) : null}
-
-      {tab === "curriculum" ? (
-        <CourseCurriculumManager courseId={courseId} courseTitle={course.title} />
       ) : null}
 
       {tab === "programs" ? <CourseQuestionbankStep courseId={courseId} /> : null}

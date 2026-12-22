@@ -2,10 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { BookOpen, ClipboardList, FileText, Layers3, Search } from "lucide-react";
+import { BookOpen, ClipboardList, FileText, HelpCircle, Layers3, Search } from "lucide-react";
 import { AdminKeyConceptsPage } from "@/components/admin/key-concepts/admin-key-concepts-page";
 import { AdminPastPapersPage } from "@/components/admin/past-papers/admin-past-papers-page";
 import { AdminPracticeExamsPage } from "@/components/admin/practice-exams/admin-practice-exams-page";
+import { AdminQuestionbankPage } from "@/components/admin/questionbank/admin-questionbank-page";
 import { PageLoader } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,13 +20,14 @@ import type { ApiError } from "@/types";
 import { cn } from "@/utils";
 
 type Props = { courseId: string };
-type InnerTab = "subjects" | "key-concepts" | "practice-exams" | "past-papers";
+type InnerTab = "subjects" | "key-concepts" | "questionbank" | "past-papers" | "practice-exams";
 
 const INNER_TABS: { id: InnerTab; label: string; icon: typeof Layers3 }[] = [
   { id: "subjects", label: "Subjects", icon: Layers3 },
   { id: "key-concepts", label: "Key Concepts", icon: BookOpen },
-  { id: "practice-exams", label: "Practice Exams", icon: ClipboardList },
+  { id: "questionbank", label: "Question Bank", icon: HelpCircle },
   { id: "past-papers", label: "Past Papers", icon: FileText },
+  { id: "practice-exams", label: "Practice Exams", icon: ClipboardList },
 ];
 
 export function CourseQuestionbankStep({ courseId }: Props) {
@@ -90,6 +92,17 @@ export function CourseQuestionbankStep({ courseId }: Props) {
         ) : (
           <AdminKeyConceptsPage
             courseId={courseId}
+            linkedPrograms={linkedPrograms}
+            embedded
+          />
+        )
+      ) : null}
+
+      {innerTab === "questionbank" ? (
+        linksLoading ? (
+          <PageLoader label="Loading linked subjects..." />
+        ) : (
+          <AdminQuestionbankPage
             linkedPrograms={linkedPrograms}
             embedded
           />

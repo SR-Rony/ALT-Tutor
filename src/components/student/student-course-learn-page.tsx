@@ -7,22 +7,27 @@ import { useQueries } from "@tanstack/react-query";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
-  ArrowRight,
   Award,
   BookOpen,
   CalendarDays,
+  ChevronRight,
   ClipboardList,
   Clock,
-  Download,
   FileText,
   HelpCircle,
   Layers,
+  ListChecks,
   Lock,
-  Paperclip,
-  PlayCircle,
   Sparkles,
   Timer,
 } from "lucide-react";
+import { PracticeExamBrowser } from "@/components/public/subjects/practice-exam-browser";
+import {
+  PRACTICE_EXAM_CATEGORIES,
+  type PracticeExamMode,
+  type PracticeExamTemplate,
+  type PracticeExamType,
+} from "@/types/practice-exam.types";
 import { PageLoader } from "@/components/shared";
 import { SecureVideoPlayer } from "@/components/shared/secure-video-player";
 import { Button } from "@/components/ui/button";
@@ -34,6 +39,7 @@ import {
   useKeyConceptLessons,
   usePastPaperArchive,
   usePracticeExamTemplates,
+  useQbProgram,
   useStudentCourses,
 } from "@/hooks";
 import { formatLessonDuration } from "@/lib/course-format";
@@ -49,32 +55,30 @@ import { isPlayableVideoLesson, resolveLessonPdfUrl } from "@/utils/pdf-viewer";
 
 type Props = { slug: string };
 type CourseTab =
-  | "lessons"
-  | "questionbank"
   | "key-concepts"
-  | "practice-exams"
-  | "past-papers";
+  | "questionbank"
+  | "past-papers"
+  | "practice-exams";
 
 const TABS: { id: CourseTab; label: string; icon: typeof BookOpen }[] = [
-  { id: "lessons", label: "Lessons", icon: PlayCircle },
-  { id: "questionbank", label: "Questionbank", icon: HelpCircle },
   { id: "key-concepts", label: "Key Concepts", icon: BookOpen },
-  { id: "practice-exams", label: "Practice Exams", icon: ClipboardList },
+  { id: "questionbank", label: "Question Bank", icon: HelpCircle },
   { id: "past-papers", label: "Past Papers", icon: FileText },
+  { id: "practice-exams", label: "Practice Exams", icon: ClipboardList },
 ];
 
 type ProgramLink = NonNullable<CourseDetail["programLinks"]>[number];
 
 const RESOURCE_GRID =
-  "grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
+  "grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3";
 
 function ResourceCard({
   href,
   title,
   meta,
-  actionLabel = "Open Study",
   locked,
   unlockHref,
+  icon: Icon = BookOpen,
 }: {
   href: string;
   title: string;
@@ -82,30 +86,40 @@ function ResourceCard({
   actionLabel?: string;
   locked?: boolean;
   unlockHref?: string;
+  icon?: typeof BookOpen;
 }) {
+  const target = locked ? unlockHref ?? href : href;
   return (
-    <article className="relative flex h-full flex-col rounded-xl border border-border/80 bg-white px-5 pb-5 pt-7 shadow-[0_1px_3px_rgba(15,23,42,0.06)] transition hover:border-primary/25 hover:shadow-[0_8px_24px_-16px_rgba(24,119,242,0.25)]">
-      {locked ? (
-        <span className="absolute -top-3 left-1/2 inline-flex -translate-x-1/2 items-center gap-1 rounded-md bg-muted px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-muted-foreground shadow-sm">
-          <Lock className="h-3 w-3" aria-hidden />
-          Locked
-        </span>
-      ) : null}
-      <h3 className="text-base font-bold leading-snug text-foreground">{title}</h3>
-      <p className="mt-2 flex-1 text-sm leading-relaxed text-muted-foreground">{meta}</p>
-      <div className="mt-5 flex justify-center">
-        <Button
-          asChild
-          variant="outline"
-          size="pill"
-          className="min-w-[8.5rem] border-foreground/25 font-semibold text-foreground hover:border-primary/40 hover:bg-primary-muted hover:text-foreground"
+    <Link
+      href={target}
+      className={cn(
+        "group flex w-full items-center justify-between gap-4 rounded-xl border border-border bg-card p-5 text-left shadow-sm transition hover:border-primary/40 hover:bg-primary/[0.02] hover:shadow-md",
+        locked && "hover:border-[#d4a017]/60 hover:bg-[#fffbeb]/40"
+      )}
+    >
+      <div className="flex min-w-0 flex-1 items-center gap-3.5">
+        <span
+          className={cn(
+            "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition",
+            locked
+              ? "bg-[#fef3c7] text-[#92400e] group-hover:bg-[#d4a017] group-hover:text-white"
+              : "bg-primary/10 text-primary group-hover:bg-primary group-hover:text-white"
+          )}
         >
-          <Link href={locked ? unlockHref ?? href : href}>
-            {locked ? "Unlock" : actionLabel}
-          </Link>
-        </Button>
+          {locked ? <Lock className="h-5 w-5" aria-hidden /> : <Icon className="h-5 w-5" aria-hidden />}
+        </span>
+        <div className="min-w-0 flex-1">
+          <h3 className="truncate text-base font-bold text-foreground group-hover:text-primary">
+            {title}
+          </h3>
+          <p className="mt-0.5 truncate text-xs text-muted-foreground">{meta}</p>
+        </div>
       </div>
-    </article>
+      <ChevronRight
+        className="h-5 w-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
+        aria-hidden
+      />
+    </Link>
   );
 }
 
@@ -149,7 +163,7 @@ function LessonPlayer({ lesson }: { lesson: CourseLesson }) {
     <div className="flex aspect-video w-full flex-col items-center justify-center gap-3 rounded-xl bg-muted">
       <span className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 text-primary">
         {type === "VIDEO" ? (
-          <PlayCircle className="h-7 w-7" aria-hidden />
+          <BookOpen className="h-7 w-7" aria-hidden />
         ) : (
           <FileText className="h-7 w-7" aria-hidden />
         )}
@@ -210,10 +224,6 @@ function CourseHero({
               <p className="mt-1 text-sm text-muted-foreground">Instructor · {course.teacher.name}</p>
             ) : null}
             <div className="mt-4 flex flex-wrap gap-2 text-xs font-medium text-muted-foreground">
-              <span className="inline-flex items-center gap-1 rounded-full bg-background/80 px-2.5 py-1">
-                <PlayCircle className="h-3.5 w-3.5 text-primary" aria-hidden />
-                {lessonCount} lessons
-              </span>
               <span className="inline-flex items-center gap-1 rounded-full bg-background/80 px-2.5 py-1">
                 <HelpCircle className="h-3.5 w-3.5 text-primary" aria-hidden />
                 {programCount} subject{programCount === 1 ? "" : "s"}
@@ -355,11 +365,52 @@ function CourseAssignedEmptyFallback({
   );
 }
 
+function ProgramMainQuestionbankSection({ programSlug }: { programSlug: string }) {
+  const { data, isLoading } = useQbProgram(programSlug);
+  if (isLoading || !data?.qbTopics?.length) return null;
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h3 className="text-lg font-bold text-foreground">{data.name}</h3>
+        <p className="text-sm text-muted-foreground">
+          {data.qbTopics.length} topic{data.qbTopics.length === 1 ? "" : "s"}
+        </p>
+      </div>
+      <div className="space-y-8">
+        {data.qbTopics.map((topic) => (
+          <section key={topic.id}>
+            <p className="text-sm font-medium text-muted-foreground">Topic {topic.number}</p>
+            <h4 className="mt-1 text-xl font-bold text-foreground md:text-2xl">{topic.title}</h4>
+            <div className={cn(RESOURCE_GRID, "mt-4")}>
+              {topic.subtopics.map((sub, subIndex) => {
+                const serial = `${topic.number}.${subIndex + 1}`;
+                const qCount = sub._count?.questions ?? 0;
+                return (
+                  <ResourceCard
+                    key={sub.id}
+                    href={ROUTES.subjectQuestionbankStudy(programSlug, sub.slug)}
+                    title={`${serial} ${sub.title}`}
+                    meta={`${qCount} question${qCount === 1 ? "" : "s"}`}
+                    icon={HelpCircle}
+                  />
+                );
+              })}
+            </div>
+          </section>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function CourseQuestionbankPanel({
   courseId,
+  programLinks,
   canAccessResources,
 }: {
   courseId: string;
+  programLinks: ProgramLink[];
   canAccessResources: boolean;
 }) {
   const { data, isLoading, error } = useCourseLearnQuestionbank(
@@ -397,14 +448,13 @@ function CourseQuestionbankPanel({
 
   const programs = data?.programs ?? [];
 
-  if (programs.length === 0) {
+  if (programs.length === 0 && programLinks.length === 0) {
     return (
       <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-14 text-center">
         <HelpCircle className="mx-auto h-10 w-10 text-muted-foreground/50" aria-hidden />
         <h2 className="mt-4 text-lg font-bold text-foreground">No questionbank for this course</h2>
         <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-          Only study sets used in this course&apos;s Practice Exams or Past Papers appear here. Ask
-          your admin to assign questions in the course workspace.
+          Link a subject or assign questions in the course workspace.
         </p>
       </div>
     );
@@ -413,12 +463,13 @@ function CourseQuestionbankPanel({
   return (
     <div className="space-y-8 rounded-2xl border border-border bg-card p-5 sm:p-6">
       <div>
-        <h2 className="text-lg font-bold text-foreground">Practice questionbank</h2>
+        <h2 className="text-lg font-bold text-foreground">Question Bank</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Study sets assigned to this course only (from its Practice Exams and Past Papers).
+          Study sets from linked subjects and this course.
         </p>
       </div>
-      {programs.map((program) => {
+      {programs.length > 0 ? (
+        programs.map((program) => {
         const totalSets = program.topics.reduce((sum, t) => sum + t.subtopics.length, 0);
         return (
           <div key={program.id} className="space-y-4">
@@ -466,7 +517,15 @@ function CourseQuestionbankPanel({
             </div>
           </div>
         );
-      })}
+      })
+      ) : (
+        programLinks.map((link) => (
+          <ProgramMainQuestionbankSection
+            key={link.program.id}
+            programSlug={link.program.slug}
+          />
+        ))
+      )}
     </div>
   );
 }
@@ -480,8 +539,17 @@ function ProgramKeyConceptsSection({
   programName: string;
   courseId?: string;
 }) {
-  const { data, isLoading, error } = useKeyConceptLessons(programSlug, courseId);
-  const lessons = data?.lessons ?? [];
+  const { data: courseData, isLoading: cLoading, error: cError } = useKeyConceptLessons(programSlug, courseId);
+  const { data: mainData, isLoading: mLoading } = useKeyConceptLessons(programSlug);
+  const isLoading = cLoading || mLoading;
+  const error = cError;
+
+  const lessons = useMemo(() => {
+    const map = new Map<string, NonNullable<typeof mainData>["lessons"][number]>();
+    for (const l of mainData?.lessons ?? []) map.set(l.id, l);
+    for (const l of courseData?.lessons ?? []) map.set(l.id, l);
+    return [...map.values()];
+  }, [mainData?.lessons, courseData?.lessons]);
 
   if (isLoading) {
     return (
@@ -607,8 +675,41 @@ function ProgramPracticeExamsSection({
   programName: string;
   courseId?: string;
 }) {
-  const { data, isLoading, error } = usePracticeExamTemplates(programSlug, courseId);
-  const templates = data?.templates ?? [];
+  const { data: courseData, isLoading: cLoading, error: cError } = usePracticeExamTemplates(programSlug, courseId);
+  const { data: mainData, isLoading: mLoading } = usePracticeExamTemplates(programSlug);
+  const isLoading = cLoading || mLoading;
+  const error = cError;
+
+  const [categoryFilter, setCategoryFilter] = useState<PracticeExamType>("TOPIC_QUIZ");
+  const [formatFilter, setFormatFilter] = useState<PracticeExamMode | "ANY">("ANY");
+  const [selectedChapter, setSelectedChapter] = useState<string | null>(null);
+  const [selectedTopic, setSelectedTopic] = useState<string | null>(null);
+
+  const templates = useMemo(() => {
+    const map = new Map<string, PracticeExamTemplate>();
+    for (const t of mainData?.templates ?? []) map.set(t.id, t);
+    for (const t of courseData?.templates ?? []) map.set(t.id, t);
+    return [...map.values()];
+  }, [mainData?.templates, courseData?.templates]);
+
+  const categoryCounts = useMemo(() => {
+    const counts: Record<PracticeExamType, number> = { TOPIC_QUIZ: 0, LADDER: 0, MOCK: 0 };
+    for (const t of templates) {
+      const type = t.type || "TOPIC_QUIZ";
+      if (counts[type] !== undefined) counts[type] += 1;
+      else counts.TOPIC_QUIZ += 1;
+    }
+    return counts;
+  }, [templates]);
+
+  const filtered = useMemo(() => {
+    return templates.filter((t) => {
+      const type = t.type || "TOPIC_QUIZ";
+      if (type !== categoryFilter) return false;
+      if (formatFilter !== "ANY" && (t.mode ?? "MCQ") !== formatFilter) return false;
+      return true;
+    });
+  }, [templates, categoryFilter, formatFilter]);
 
   if (isLoading) {
     return (
@@ -644,33 +745,99 @@ function ProgramPracticeExamsSection({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <div>
         <h3 className="text-lg font-bold text-foreground">{programName}</h3>
         <p className="text-sm text-muted-foreground">{templates.length} exams</p>
       </div>
-      <div className={RESOURCE_GRID}>
-        {templates.map((template) => {
-          const locked = Boolean(template.locked);
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        {PRACTICE_EXAM_CATEGORIES.map((cat) => {
+          const isSelected = categoryFilter === cat.id;
+          const count = categoryCounts[cat.id] ?? 0;
+          const Icon = cat.id === "TOPIC_QUIZ" ? BookOpen : cat.id === "LADDER" ? Layers : Sparkles;
+
           return (
-            <ResourceCard
-              key={template.id}
-              href={ROUTES.subjectPracticeExam(programSlug, template.slug)}
-              unlockHref={ROUTES.subjectResource(programSlug, "practice-exams")}
-              title={template.title}
-              meta={[
-                template.modeLabel ?? template.mode ?? "MCQ",
-                template.durationMin ? `${template.durationMin} min` : null,
-                template.totalQuestions ? `${template.totalQuestions} questions` : null,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-              actionLabel="Open Exam"
-              locked={locked}
-            />
+            <button
+              key={cat.id}
+              type="button"
+              onClick={() => {
+                setCategoryFilter(cat.id);
+                setSelectedChapter(null);
+                setSelectedTopic(null);
+              }}
+              className={cn(
+                "group flex flex-col items-start justify-between rounded-2xl border p-4 text-left transition-all",
+                isSelected
+                  ? "border-primary bg-primary/5 shadow-sm ring-2 ring-primary"
+                  : "border-border bg-card hover:border-primary/40 hover:shadow-sm"
+              )}
+            >
+              <div className="flex w-full items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span
+                    className={cn(
+                      "flex h-8 w-8 items-center justify-center rounded-xl transition",
+                      isSelected ? "bg-primary text-white" : "bg-muted text-muted-foreground"
+                    )}
+                  >
+                    <Icon className="h-4 w-4" />
+                  </span>
+                  <span className="text-sm font-bold text-foreground">{cat.label}</span>
+                </div>
+                <span
+                  className={cn(
+                    "rounded-full px-2 py-0.5 text-xs font-bold",
+                    isSelected ? "bg-primary text-white" : "bg-muted text-muted-foreground"
+                  )}
+                >
+                  {count}
+                </span>
+              </div>
+              <p className="mt-2 text-xs text-muted-foreground">{cat.description}</p>
+            </button>
           );
         })}
       </div>
+
+      <div className="inline-flex flex-wrap rounded-2xl border border-border bg-muted/40 p-1">
+        {(
+          [
+            { id: "ANY", label: "All", icon: Timer },
+            { id: "MCQ", label: "MCQ", icon: ListChecks },
+            { id: "WRITTEN", label: "Written", icon: FileText },
+          ] as const
+        ).map((option) => {
+          const Icon = option.icon;
+          const active = formatFilter === option.id;
+          return (
+            <button
+              key={option.id}
+              type="button"
+              onClick={() => setFormatFilter(option.id)}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition",
+                active ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <Icon className="h-3.5 w-3.5" aria-hidden />
+              {option.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <PracticeExamBrowser
+        programSlug={programSlug}
+        category={categoryFilter}
+        templates={filtered}
+        selectedChapter={selectedChapter}
+        selectedTopic={selectedTopic}
+        onSelectChapter={setSelectedChapter}
+        onSelectTopic={setSelectedTopic}
+        emptyLabel="No exams in this category."
+        onUnlock={() => {}}
+      />
     </div>
   );
 }
@@ -728,8 +895,19 @@ function ProgramPastPapersSection({
   programName: string;
   courseId?: string;
 }) {
-  const { data, isLoading, error } = usePastPaperArchive(programSlug, courseId);
-  const papers = data?.papers ?? data?.years?.flatMap((y) => y.papers) ?? [];
+  const { data: courseData, isLoading: cLoading, error: cError } = usePastPaperArchive(programSlug, courseId);
+  const { data: mainData, isLoading: mLoading } = usePastPaperArchive(programSlug);
+  const isLoading = cLoading || mLoading;
+  const error = cError;
+
+  const papers = useMemo(() => {
+    const cList = courseData?.papers ?? courseData?.years?.flatMap((y) => y.papers) ?? [];
+    const mList = mainData?.papers ?? mainData?.years?.flatMap((y) => y.papers) ?? [];
+    const map = new Map<string, (typeof mList)[number]>();
+    for (const p of mList) map.set(p.id, p);
+    for (const p of cList) map.set(p.id, p);
+    return [...map.values()];
+  }, [courseData, mainData]);
 
   if (isLoading) {
     return (
@@ -853,7 +1031,7 @@ export function StudentCourseLearnPage({ slug }: Props) {
     tabParam === "practice-exams" ||
     tabParam === "past-papers"
       ? tabParam
-      : "lessons";
+      : "key-concepts";
 
   const { data: course, isLoading } = useCourseDetail(slug);
   const { data: enrollments = [], isLoading: enrollmentsLoading } = useStudentCourses();
@@ -890,7 +1068,7 @@ export function StudentCourseLearnPage({ slug }: Props) {
   const setTab = useCallback(
     (tab: CourseTab) => {
       const params = new URLSearchParams(searchParams.toString());
-      if (tab === "lessons") params.delete("tab");
+      if (tab === "key-concepts") params.delete("tab");
       else params.set("tab", tab);
       const q = params.toString();
       router.replace(q ? `${pathname}?${q}` : pathname, { scroll: false });
@@ -1065,180 +1243,10 @@ export function StudentCourseLearnPage({ slug }: Props) {
         ))}
       </nav>
 
-      {activeTab === "lessons" ? (
-        <div className="grid gap-6 xl:grid-cols-[1fr_320px]">
-          <div className="space-y-4">
-            <div className="rounded-2xl border border-border bg-card p-4 sm:p-5">
-              {contentError ? <p className="mb-3 text-sm text-accent">{contentError}</p> : null}
-              {current ? (
-                current.lessonAccessible ? (
-                  <>
-                    <LessonPlayer lesson={current.lesson} />
-                    {lessons.length > 0 ? (
-                      <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/30 px-3 py-2.5 sm:px-4">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="gap-1.5"
-                          disabled={lessonIndex === 0}
-                          onClick={() => setLessonIndex((i) => Math.max(0, i - 1))}
-                        >
-                          <ArrowLeft className="h-4 w-4" aria-hidden />
-                          Previous
-                        </Button>
-                        <span className="text-sm font-medium text-muted-foreground">
-                          Lesson {lessonIndex + 1} of {lessons.length}
-                        </span>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="gap-1.5"
-                          disabled={lessonIndex >= lessons.length - 1}
-                          onClick={() => setLessonIndex((i) => Math.min(lessons.length - 1, i + 1))}
-                        >
-                          Next
-                          <ArrowRight className="h-4 w-4" aria-hidden />
-                        </Button>
-                      </div>
-                    ) : null}
-                    <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                          {current.chapterTitle}
-                        </p>
-                        <p className="mt-0.5 text-lg font-bold text-foreground">{current.lesson.title}</p>
-                        {current.lesson.description ? (
-                          <RichTextContent
-                            html={current.lesson.description}
-                            className="mt-2 text-sm text-muted-foreground"
-                          />
-                        ) : null}
-                      </div>
-                      {current.lesson.duration ? (
-                        <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
-                          {formatLessonDuration(current.lesson.duration)}
-                        </span>
-                      ) : null}
-                    </div>
-                    {(current.lesson.attachments?.length ?? 0) > 0 ? (
-                      <div className="mt-5 rounded-xl border border-border bg-muted/30 p-4">
-                        <p className="mb-2 inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                          <Paperclip className="h-3.5 w-3.5" aria-hidden />
-                          Downloads
-                        </p>
-                        <ul className="space-y-2">
-                          {current.lesson.attachments!.map((file) => (
-                            <li key={file.id}>
-                              <a
-                                href={file.url}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="flex items-center gap-2 rounded-lg bg-card px-3 py-2 text-sm font-medium text-primary hover:underline"
-                              >
-                                <Download className="h-4 w-4" aria-hidden />
-                                {file.filename}
-                              </a>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    ) : null}
-                  </>
-                ) : (
-                  <div className="flex aspect-video flex-col items-center justify-center gap-3 rounded-xl bg-muted px-6 text-center">
-                    <Lock className="h-10 w-10 text-muted-foreground/70" aria-hidden />
-                    <p className="text-base font-semibold text-foreground">This lesson is locked</p>
-                    <p className="max-w-sm text-sm text-muted-foreground">
-                      Enroll in the course to unlock all lessons. Free preview lessons are available
-                      without purchase.
-                    </p>
-                    <Button asChild size="sm">
-                      <Link href={ROUTES.courseDetail(slug)}>View course & enroll</Link>
-                    </Button>
-                  </div>
-                )
-              ) : (
-                <div className="flex aspect-video items-center justify-center rounded-xl bg-muted">
-                  <p className="text-sm text-muted-foreground">
-                    {contentLessons == null ? "Loading lessons..." : "No lessons published yet."}
-                  </p>
-                </div>
-              )}
-            </div>
-          </div>
-
-          <aside className="rounded-2xl border border-border bg-card p-5">
-            <h2 className="text-base font-bold text-foreground">Curriculum</h2>
-            <div className="mt-4 space-y-3">
-              {course.chapters.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No chapters yet.</p>
-              ) : (
-                course.chapters.map((chapter) => (
-                  <div key={chapter.id} className="rounded-xl border border-border p-3">
-                    <p className="font-semibold text-foreground">{chapter.title}</p>
-                    {chapter.lessons.length > 0 ? (
-                      <ul className="mt-2 space-y-0.5">
-                        {chapter.lessons.map((lesson) => {
-                          const flatIndex = lessons.findIndex(
-                            (entry) => entry.lesson.id === lesson.id
-                          );
-                          const isCurrent = flatIndex === lessonIndex;
-                          const lessonAccessible = canOpenLesson(lesson);
-                          return (
-                            <li key={lesson.id}>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  if (!lessonAccessible) return;
-                                  setLessonIndex(Math.max(0, flatIndex));
-                                  setTab("lessons");
-                                }}
-                                disabled={!lessonAccessible}
-                                className={cn(
-                                  "flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm transition-colors",
-                                  isCurrent
-                                    ? "bg-primary/10 font-semibold text-primary"
-                                    : lessonAccessible
-                                      ? "text-muted-foreground hover:bg-muted hover:text-foreground"
-                                      : "cursor-not-allowed text-muted-foreground/60"
-                                )}
-                              >
-                                {String(lesson.type).toUpperCase() === "VIDEO" ? (
-                                  lessonAccessible ? (
-                                    <PlayCircle className="h-4 w-4 shrink-0" aria-hidden />
-                                  ) : (
-                                    <Lock className="h-4 w-4 shrink-0" aria-hidden />
-                                  )
-                                ) : lessonAccessible ? (
-                                  <BookOpen className="h-4 w-4 shrink-0" aria-hidden />
-                                ) : (
-                                  <Lock className="h-4 w-4 shrink-0" aria-hidden />
-                                )}
-                                <span className="flex-1 truncate">{lesson.title}</span>
-                                {lesson.isPreview && !isEnrolled && !isFree ? (
-                                  <span className="shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
-                                    Preview
-                                  </span>
-                                ) : null}
-                              </button>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    ) : null}
-                  </div>
-                ))
-              )}
-            </div>
-          </aside>
-        </div>
-      ) : null}
-
       {activeTab === "questionbank" ? (
         <CourseQuestionbankPanel
           courseId={course.id}
+          programLinks={programLinks}
           canAccessResources={canAccessResources}
         />
       ) : null}
