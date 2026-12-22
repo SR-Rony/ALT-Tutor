@@ -141,8 +141,11 @@ function LessonVideoModal({
   lesson: KeyConceptLesson | null;
 }) {
   const slug = lesson?.slug ?? "";
+  const userRole = useAppSelector((s) => s.auth.user?.role);
   const { data, isLoading, error } = useKeyConceptLesson(programSlug, slug);
   const detail = data?.lesson;
+  const canOpenPdfNewTab =
+    userRole === "admin" || Boolean(detail?.allowPdfNewTab ?? lesson?.allowPdfNewTab);
   const videoUrl = detail?.videoUrl || lesson?.videoUrl || null;
   const pdfUrl = detail?.pdfUrl || lesson?.pdfUrl || null;
   const noteImageUrl = detail?.noteImageUrl || lesson?.noteImageUrl || null;
@@ -236,12 +239,14 @@ function LessonVideoModal({
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-muted-foreground">Attached PDF</span>
-            <Button asChild size="sm" variant="outline">
-              <a href={pdfUrl!} target="_blank" rel="noopener noreferrer">
-                <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
-                Open PDF in new tab
-              </a>
-            </Button>
+            {canOpenPdfNewTab ? (
+              <Button asChild size="sm" variant="outline">
+                <a href={pdfUrl!} target="_blank" rel="noopener noreferrer">
+                  <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
+                  Open PDF in new tab
+                </a>
+              </Button>
+            ) : null}
           </div>
           <iframe
             key={inlinePdfUrl}

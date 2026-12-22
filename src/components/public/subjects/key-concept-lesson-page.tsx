@@ -362,12 +362,14 @@ export function KeyConceptLessonPage({ programSlug, lessonSlug }: Props) {
                           <div className="space-y-3">
                             <div className="flex items-center justify-between">
                               <span className="text-xs font-semibold text-muted-foreground">Attached Document</span>
-                              <Button asChild size="sm" variant="outline">
-                                <a href={lesson.pdfUrl!} target="_blank" rel="noopener noreferrer">
-                                  <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
-                                  Open PDF in new tab
-                                </a>
-                              </Button>
+                              {user?.role === "admin" || Boolean(lesson.allowPdfNewTab) ? (
+                                <Button asChild size="sm" variant="outline">
+                                  <a href={lesson.pdfUrl!} target="_blank" rel="noopener noreferrer">
+                                    <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
+                                    Open PDF in new tab
+                                  </a>
+                                </Button>
+                              ) : null}
                             </div>
                             <iframe
                               key={lesson.pdfUrl!}
@@ -487,12 +489,14 @@ export function KeyConceptLessonPage({ programSlug, lessonSlug }: Props) {
                     <div className="space-y-3">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-semibold text-muted-foreground">PDF Document</span>
-                        <Button asChild size="sm" variant="outline">
-                          <a href={lesson.pdfUrl!} target="_blank" rel="noopener noreferrer">
-                            <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
-                            Open PDF in new tab
-                          </a>
-                        </Button>
+                        {user?.role === "admin" || Boolean(lesson.allowPdfNewTab) ? (
+                          <Button asChild size="sm" variant="outline">
+                            <a href={lesson.pdfUrl!} target="_blank" rel="noopener noreferrer">
+                              <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
+                              Open PDF in new tab
+                            </a>
+                          </Button>
+                        ) : null}
                       </div>
                       <iframe
                         key={lesson.pdfUrl!}

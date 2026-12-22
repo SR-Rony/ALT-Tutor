@@ -28,6 +28,7 @@ export type KeyConceptLesson = {
   contentType: KeyConceptContentType;
   videoUrl?: string | null;
   pdfUrl?: string | null;
+  allowPdfNewTab?: boolean;
   noteImageUrl?: string | null;
   thumbnailUrl?: string | null;
   bodyMarkdown?: string | null;
@@ -74,6 +75,7 @@ export type CreateKeyConceptLessonInput = {
   contentType: KeyConceptContentType;
   videoUrl?: string;
   pdfUrl?: string;
+  allowPdfNewTab?: boolean;
   noteImageUrl?: string;
   thumbnailUrl?: string;
   bodyMarkdown?: string;
@@ -93,6 +95,7 @@ export type UpdateKeyConceptLessonInput = {
   contentType?: KeyConceptContentType;
   videoUrl?: string | null;
   pdfUrl?: string | null;
+  allowPdfNewTab?: boolean;
   noteImageUrl?: string | null;
   thumbnailUrl?: string | null;
   bodyMarkdown?: string | null;

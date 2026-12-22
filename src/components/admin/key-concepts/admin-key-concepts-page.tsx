@@ -122,6 +122,7 @@ export function AdminKeyConceptsPage({
   const [subtopicId, setSubtopicId] = useState("");
   const [videoUrl, setVideoUrl] = useState("");
   const [pdfUrl, setPdfUrl] = useState("");
+  const [allowPdfNewTab, setAllowPdfNewTab] = useState(false);
   const [noteImageUrl, setNoteImageUrl] = useState("");
   const [thumbnailUrl, setThumbnailUrl] = useState("");
   const [bodyMarkdown, setBodyMarkdown] = useState("");
@@ -159,6 +160,7 @@ export function AdminKeyConceptsPage({
     setSubtopicId("");
     setVideoUrl("");
     setPdfUrl("");
+    setAllowPdfNewTab(false);
     setNoteImageUrl("");
     setThumbnailUrl("");
     setBodyMarkdown("");
@@ -186,6 +188,7 @@ export function AdminKeyConceptsPage({
     setSubtopicId(item.subtopicId || item.subtopic?.id || "");
     setVideoUrl(item.videoUrl ?? "");
     setPdfUrl(item.pdfUrl ?? "");
+    setAllowPdfNewTab(Boolean(item.allowPdfNewTab));
     setNoteImageUrl(item.noteImageUrl ?? "");
     setThumbnailUrl(item.thumbnailUrl ?? "");
     setBodyMarkdown(item.bodyMarkdown ?? "");
@@ -283,6 +286,7 @@ export function AdminKeyConceptsPage({
             summary: summary.trim() || null,
             videoUrl: videoUrl.trim() || null,
             pdfUrl: pdfUrl.trim() || null,
+            allowPdfNewTab,
             noteImageUrl: noteImageUrl.trim() || null,
             thumbnailUrl: thumbnailUrl.trim() || null,
             bodyMarkdown: hasText ? serializeRichText(bodyMarkdown) || null : null,
@@ -301,6 +305,7 @@ export function AdminKeyConceptsPage({
           contentType: resolvedContentType,
           videoUrl: videoUrl.trim() || undefined,
           pdfUrl: pdfUrl.trim() || undefined,
+          allowPdfNewTab,
           noteImageUrl: noteImageUrl.trim() || undefined,
           thumbnailUrl: thumbnailUrl.trim() || undefined,
           bodyMarkdown: hasText ? serializeRichText(bodyMarkdown) || undefined : undefined,
@@ -868,6 +873,15 @@ export function AdminKeyConceptsPage({
                     Attached PDF: {pdfUrl}
                   </p>
                 ) : null}
+                <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-border/80 bg-card px-3 py-2 text-xs font-medium text-foreground">
+                  <input
+                    type="checkbox"
+                    checked={allowPdfNewTab}
+                    onChange={(e) => setAllowPdfNewTab(e.target.checked)}
+                    className="h-4 w-4 rounded border-border accent-primary"
+                  />
+                  <span>Allow students to use &ldquo;Open PDF in new tab&rdquo;</span>
+                </label>
               </div>
             )}
 
