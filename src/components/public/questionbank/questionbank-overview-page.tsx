@@ -187,7 +187,7 @@ export function QuestionbankOverviewPage({ programSlug }: Props) {
                   className="mt-2 max-w-3xl text-sm text-muted-foreground"
                 />
               ) : null}
-              <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {topic.subtopics.map((sub, subIndex) => {
                   const serial = `${topic.number}.${subIndex + 1}`;
                   const locked = isSubLocked(sub, userTier);

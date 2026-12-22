@@ -199,7 +199,7 @@ function useStudyLibrary() {
 function SetGrid({ subject, sets }: { subject: LibrarySubject; sets: LibrarySet[] }) {
   const router = useRouter();
   return (
-    <div className="grid gap-x-4 gap-y-6 pt-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+    <div className="grid grid-cols-1 gap-3 pt-2 sm:grid-cols-2 lg:grid-cols-3">
       {sets.map(({ sub, serial }) => {
         const studyHref = ROUTES.subjectQuestionbankStudy(subject.slug, sub.slug);
         return (

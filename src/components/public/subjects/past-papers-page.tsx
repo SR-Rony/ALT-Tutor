@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ChevronDown, FileText, Lock } from "lucide-react";
+import { ChevronDown, ChevronRight, FileText, Lock } from "lucide-react";
 import { GoldUnlockModal } from "@/components/public/questionbank/gold-unlock-modal";
 import { PageLoader } from "@/components/shared";
 import { Button } from "@/components/ui/button";
@@ -229,49 +229,60 @@ export function PastPapersPage({ programSlug }: Props) {
                       {group.papers.length} paper{group.papers.length === 1 ? "" : "s"}
                     </span>
                   </div>
-                  <div className="space-y-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     {group.papers.map((paper) => {
                       const locked = Boolean(paper.locked);
                       const badge = normalizeAccessBadge(paper.accessTier);
                       const viewHref = ROUTES.subjectPastPaper(programSlug, paper.slug);
 
-                      return (
-                        <div
-                          key={paper.id}
-                          className={cn(
-                            "flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card px-5 py-4 transition-colors",
-                            !locked && "hover:border-primary/30 hover:bg-primary-muted/20",
-                            locked && "opacity-95"
-                          )}
-                        >
-                          {locked ? (
+                      const cardBody = (
+                        <>
+                          <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                            <span
+                              className={cn(
+                                "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition",
+                                locked
+                                  ? "bg-[#fef3c7] text-[#92400e] group-hover:bg-[#d4a017] group-hover:text-white"
+                                  : "bg-primary/10 text-primary group-hover:bg-primary group-hover:text-white"
+                              )}
+                            >
+                              {locked ? (
+                                <Lock className="h-5 w-5" aria-hidden />
+                              ) : (
+                                <FileText className="h-5 w-5" aria-hidden />
+                              )}
+                            </span>
+
                             <div className="min-w-0 flex-1">
                               <PaperMeta paper={paper} badge={badge} />
                             </div>
-                          ) : (
-                            <Link href={viewHref} className="min-w-0 flex-1 outline-none">
-                              <PaperMeta paper={paper} badge={badge} />
-                            </Link>
-                          )}
-                          <div className="flex flex-wrap gap-2">
-                            {locked ? (
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                className="border-[#d4a017]/50 text-[#9a3412]"
-                                onClick={() => openUnlock(paper)}
-                              >
-                                <Lock className="h-3.5 w-3.5" aria-hidden />
-                                Unlock
-                              </Button>
-                            ) : (
-                              <Button asChild size="sm">
-                                <Link href={viewHref}>View questions</Link>
-                              </Button>
-                            )}
                           </div>
-                        </div>
+
+                          <ChevronRight
+                            className="h-5 w-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
+                            aria-hidden
+                          />
+                        </>
+                      );
+
+                      const cardClass = cn(
+                        "group flex w-full items-center justify-between gap-4 rounded-xl border border-border bg-card p-5 text-left shadow-sm transition hover:border-primary/40 hover:bg-primary/[0.02] hover:shadow-md",
+                        locked && "hover:border-[#d4a017]/60 hover:bg-[#fffbeb]/40"
+                      );
+
+                      return locked ? (
+                        <button
+                          key={paper.id}
+                          type="button"
+                          onClick={() => openUnlock(paper)}
+                          className={cardClass}
+                        >
+                          {cardBody}
+                        </button>
+                      ) : (
+                        <Link key={paper.id} href={viewHref} className={cardClass}>
+                          {cardBody}
+                        </Link>
                       );
                     })}
                   </div>
@@ -313,28 +324,31 @@ function PaperMeta({
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2">
-        <p className="text-base font-semibold text-foreground">{displayTitle}</p>
-        {paperLabel && !displayTitle.toLowerCase().includes(paperLabel.toLowerCase()) ? (
-          <span className="rounded-md bg-primary-muted px-1.5 py-0.5 text-[10px] font-bold uppercase text-primary">
-            {paperLabel}
-          </span>
-        ) : null}
+      <div className="flex items-center gap-2">
+        <p className="truncate text-base font-bold text-foreground group-hover:text-primary">
+          {displayTitle}
+        </p>
         <span
           className={cn(
-            "rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase text-white",
+            "shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase text-white",
             tierBadgeClass(badge)
           )}
         >
           {tierLabel(badge)}
         </span>
-        <span className="rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-bold uppercase text-muted-foreground">
-          {sourceLabel(paper.sourceType)}
-        </span>
       </div>
-      <p className="mt-1 text-xs text-muted-foreground">
-        {paper.totalQuestions} question{paper.totalQuestions === 1 ? "" : "s"} · {paper.totalMarks}{" "}
-        marks
+      <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+        {paperLabel && !displayTitle.toLowerCase().includes(paperLabel.toLowerCase()) ? (
+          <>
+            <span className="font-semibold text-primary">{paperLabel}</span>
+            <span>·</span>
+          </>
+        ) : null}
+        <span>{sourceLabel(paper.sourceType)}</span>
+        <span>·</span>
+        <span>
+          {paper.totalQuestions} Q · {paper.totalMarks} marks
+        </span>
       </p>
     </>
   );

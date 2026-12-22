@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import {
   BookOpen,
+  ChevronRight,
   Clock3,
   Columns,
   Download,
@@ -517,91 +518,79 @@ export function KeyConceptsPage({ programSlug }: Props) {
               </h2>
               <p className="mt-1 text-sm font-semibold text-primary">{section.topicTitle}</p>
 
-              <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {section.lessons.map((lesson) => {
                   const locked = Boolean(lesson.locked);
                   const badge = normalizeAccessBadge(lesson.accessTier);
                   const duration = formatDuration(lesson.durationSec);
-                  const thumb = lesson.thumbnailUrl || FALLBACK_THUMB;
 
                   return (
-                    <article
+                    <button
                       key={lesson.id}
+                      type="button"
+                      onClick={() => (locked ? openUnlock(lesson) : setActiveLesson(lesson))}
                       className={cn(
-                        "flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-[0_8px_24px_-16px_rgba(24,119,242,0.16)] transition",
-                        !locked &&
-                          "hover:border-primary/30 hover:shadow-[0_12px_30px_-14px_rgba(24,119,242,0.24)]"
+                        "group flex w-full items-center justify-between gap-4 rounded-xl border border-border bg-card p-5 text-left shadow-sm transition hover:border-primary/40 hover:bg-primary/[0.02] hover:shadow-md",
+                        locked && "hover:border-[#d4a017]/60 hover:bg-[#fffbeb]/40"
                       )}
                     >
-                      <div className="relative h-28 w-full bg-primary-muted sm:h-32">
-                        <LessonThumb src={thumb} alt={lesson.title} />
-                        {locked ? (
-                          <div className="absolute inset-0 flex items-center justify-center bg-[#0f172a]/45">
-                            <Lock className="h-6 w-6 text-white" aria-hidden />
-                          </div>
-                        ) : null}
-                      </div>
-                      <div className="flex flex-1 flex-col p-4">
-                        <div className="mb-2 flex flex-wrap gap-1.5">
-                          <span className="rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-bold uppercase text-muted-foreground">
-                            {contentLabel(lesson.contentType)}
-                          </span>
-                          <span
-                            className={cn(
-                              "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase text-white",
-                              tierBadgeClass(badge)
-                            )}
-                          >
-                            {badge !== "FREE" ? <Lock className="h-3 w-3" aria-hidden /> : null}
-                            {tierLabel(badge)}
-                          </span>
-                        </div>
-                        <h3 className="line-clamp-2 min-h-[2.5rem] text-sm font-bold text-foreground">
-                          {lesson.title}
-                        </h3>
-                        {lesson.summary ? (
-                          <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
-                            {lesson.summary}
-                          </p>
-                        ) : null}
-                        {duration ? (
-                          <p className="mt-2 inline-flex items-center gap-1 text-xs text-muted-foreground">
-                            <Clock3 className="h-3.5 w-3.5" aria-hidden />
-                            {duration}
-                          </p>
-                        ) : (
-                          <p className="mt-2 inline-flex items-center gap-1 text-xs text-muted-foreground">
-                            <BookOpen className="h-3.5 w-3.5" aria-hidden />
-                            Lesson
-                          </p>
-                        )}
-                        <div className="mt-auto pt-4">
-                          {locked ? (
-                            <Button
-                              type="button"
-                              size="pill"
-                              variant="outline"
-                              className="w-full border-[#d4a017]/50 text-[#9a3412]"
-                              onClick={() => openUnlock(lesson)}
-                            >
-                              <Lock className="h-3.5 w-3.5" aria-hidden />
-                              Unlock {tierLabel(badge)}
-                            </Button>
-                          ) : (
-                            <Button
-                              type="button"
-                              size="pill"
-                              variant="outline"
-                              className="w-full"
-                              onClick={() => setActiveLesson(lesson)}
-                            >
-                              <PlayCircle className="h-3.5 w-3.5" aria-hidden />
-                              Open lesson
-                            </Button>
+                      <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                        <span
+                          className={cn(
+                            "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition",
+                            locked
+                              ? "bg-[#fef3c7] text-[#92400e] group-hover:bg-[#d4a017] group-hover:text-white"
+                              : "bg-primary/10 text-primary group-hover:bg-primary group-hover:text-white"
                           )}
+                        >
+                          {locked ? (
+                            <Lock className="h-5 w-5" aria-hidden />
+                          ) : (
+                            <PlayCircle className="h-5 w-5" aria-hidden />
+                          )}
+                        </span>
+
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <h3 className="truncate text-base font-bold text-foreground group-hover:text-primary">
+                              {lesson.title}
+                            </h3>
+                            <span
+                              className={cn(
+                                "inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase text-white",
+                                tierBadgeClass(badge)
+                              )}
+                            >
+                              {badge !== "FREE" ? (
+                                <Lock className="h-2.5 w-2.5" aria-hidden />
+                              ) : null}
+                              {tierLabel(badge)}
+                            </span>
+                          </div>
+
+                          <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                            <span>{contentLabel(lesson.contentType)}</span>
+                            <span>·</span>
+                            {duration ? (
+                              <span className="inline-flex items-center gap-1">
+                                <Clock3 className="h-3.5 w-3.5" aria-hidden />
+                                {duration}
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1">
+                                <BookOpen className="h-3.5 w-3.5" aria-hidden />
+                                Lesson
+                              </span>
+                            )}
+                          </p>
                         </div>
                       </div>
-                    </article>
+
+                      <ChevronRight
+                        className="h-5 w-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
+                        aria-hidden
+                      />
+                    </button>
                   );
                 })}
               </div>

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Layers, Lock } from "lucide-react";
+import { ChevronRight, Layers, Lock } from "lucide-react";
 import { GoldUnlockModal } from "@/components/public/questionbank/gold-unlock-modal";
 import { PageLoader } from "@/components/shared";
 import { Button } from "@/components/ui/button";
@@ -113,7 +113,7 @@ export function FlashcardsPage({ programSlug }: Props) {
               </h2>
               <p className="mt-1 text-sm font-semibold text-primary">{section.topicTitle}</p>
 
-              <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {section.decks.map((deck) => {
                   const locked = Boolean(deck.locked);
                   const badge = normalizeAccessBadge(deck.accessTier);
@@ -121,61 +121,82 @@ export function FlashcardsPage({ programSlug }: Props) {
                   const known = deck.progress?.known ?? 0;
                   const reviewed = deck.progress?.reviewed ?? 0;
 
-                  return (
-                    <article
-                      key={deck.id}
-                      className={cn(
-                        "flex flex-col rounded-2xl border border-border bg-card p-5 shadow-[0_8px_24px_-16px_rgba(24,119,242,0.16)] transition",
-                        !locked &&
-                          "hover:border-primary/30 hover:shadow-[0_12px_30px_-14px_rgba(24,119,242,0.24)]"
-                      )}
-                    >
-                      <div className="mb-2 flex flex-wrap gap-1.5">
-                        <span className="rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-bold uppercase text-muted-foreground">
-                          {deck.cardCount} cards
-                        </span>
+                  const cardBody = (
+                    <>
+                      <div className="flex min-w-0 flex-1 items-center gap-3.5">
                         <span
                           className={cn(
-                            "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase text-white",
-                            tierBadgeClass(badge)
+                            "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition",
+                            locked
+                              ? "bg-[#fef3c7] text-[#92400e] group-hover:bg-[#d4a017] group-hover:text-white"
+                              : "bg-primary/10 text-primary group-hover:bg-primary group-hover:text-white"
                           )}
                         >
-                          {badge !== "FREE" ? (
-                            <Lock className="h-3 w-3" aria-hidden />
-                          ) : null}
-                          {tierLabel(badge)}
+                          {locked ? (
+                            <Lock className="h-5 w-5" aria-hidden />
+                          ) : (
+                            <Layers className="h-5 w-5" aria-hidden />
+                          )}
                         </span>
+
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <h3 className="truncate text-base font-bold text-foreground group-hover:text-primary">
+                              {deck.title}
+                            </h3>
+                            <span
+                              className={cn(
+                                "inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase text-white",
+                                tierBadgeClass(badge)
+                              )}
+                            >
+                              {badge !== "FREE" ? (
+                                <Lock className="h-2.5 w-2.5" aria-hidden />
+                              ) : null}
+                              {tierLabel(badge)}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                            <span>
+                              {deck.cardCount} card{deck.cardCount === 1 ? "" : "s"}
+                            </span>
+                            {reviewed > 0 ? (
+                              <>
+                                <span>·</span>
+                                <span>
+                                  {known}/{deck.cardCount} known
+                                </span>
+                              </>
+                            ) : null}
+                          </p>
+                        </div>
                       </div>
-                      <h3 className="text-base font-bold text-foreground">{deck.title}</h3>
-                      {deck.description ? (
-                        <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
-                          {deck.description}
-                        </p>
-                      ) : null}
-                      {reviewed > 0 ? (
-                        <p className="mt-2 text-xs text-muted-foreground">
-                          Progress: {known}/{deck.cardCount} known
-                        </p>
-                      ) : null}
-                      <div className="mt-auto pt-5">
-                        {locked ? (
-                          <Button
-                            type="button"
-                            size="pill"
-                            variant="outline"
-                            className="w-full border-[#d4a017]/50 text-[#9a3412]"
-                            onClick={() => openUnlock(deck)}
-                          >
-                            <Lock className="h-3.5 w-3.5" aria-hidden />
-                            Unlock {tierLabel(badge)}
-                          </Button>
-                        ) : (
-                          <Button asChild size="pill" className="w-full">
-                            <Link href={href}>Start flip</Link>
-                          </Button>
-                        )}
-                      </div>
-                    </article>
+
+                      <ChevronRight
+                        className="h-5 w-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
+                        aria-hidden
+                      />
+                    </>
+                  );
+
+                  const cardClass = cn(
+                    "group flex w-full items-center justify-between gap-4 rounded-xl border border-border bg-card p-5 text-left shadow-sm transition hover:border-primary/40 hover:bg-primary/[0.02] hover:shadow-md",
+                    locked && "hover:border-[#d4a017]/60 hover:bg-[#fffbeb]/40"
+                  );
+
+                  return locked ? (
+                    <button
+                      key={deck.id}
+                      type="button"
+                      onClick={() => openUnlock(deck)}
+                      className={cardClass}
+                    >
+                      {cardBody}
+                    </button>
+                  ) : (
+                    <Link key={deck.id} href={href} className={cardClass}>
+                      {cardBody}
+                    </Link>
                   );
                 })}
               </div>
