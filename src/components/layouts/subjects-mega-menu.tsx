@@ -432,7 +432,14 @@ function MegaPanel({
   );
 }
 
-export function SubjectsMegaMenu({ pathname }: { pathname: string; search?: string }) {
+export function SubjectsMegaMenu({
+  pathname,
+  label = "Subjects",
+}: {
+  pathname: string;
+  search?: string;
+  label?: string;
+}) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const { data: menu = [], isLoading } = useSubjectsMenu();
@@ -464,18 +471,18 @@ export function SubjectsMegaMenu({ pathname }: { pathname: string; search?: stri
     <div ref={ref} className="relative">
       <button
         type="button"
-        className="group inline-flex cursor-pointer items-center gap-1 px-3 py-2"
+        className="group inline-flex cursor-pointer items-center gap-1 py-2.5"
         aria-expanded={open}
         aria-haspopup="true"
         onClick={() => setOpen((value) => !value)}
       >
         <span
           className={cn(
-            "relative inline-flex items-center gap-1 text-sm font-medium transition-colors duration-200",
-            open || active ? "font-semibold text-[#1D4ED8]" : "text-slate-600 hover:text-[#1D4ED8]"
+            "relative inline-flex items-center gap-1 text-[15px] font-semibold transition-colors duration-150",
+            open || active ? "text-[#6C4CF5]" : "text-[#14132B] hover:text-[#6C4CF5]"
           )}
         >
-          Subjects
+          {label}
           <ChevronDown
             className={cn("h-3.5 w-3.5 transition-transform duration-200", open && "rotate-180")}
             aria-hidden
@@ -483,7 +490,7 @@ export function SubjectsMegaMenu({ pathname }: { pathname: string; search?: stri
           <span
             aria-hidden
             className={cn(
-              "absolute inset-x-0 -bottom-1 h-0.5 origin-left rounded-full bg-[#1D4ED8] transition-transform duration-200 ease-out",
+              "absolute inset-x-0 -bottom-2.5 h-[3px] origin-left bg-[#FF5A4E] transition-transform duration-150 ease-out",
               open || active ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100"
             )}
           />

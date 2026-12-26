@@ -5,14 +5,15 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
 import { ROUTES } from "@/constants";
-import { Logo } from "@/components/shared";
+import { siteConfig } from "@/config";
 import { PublicAuthActions } from "@/components/layouts/public-auth-actions";
 import { SubjectsMegaMenu, SubjectsMobileMenu } from "@/components/layouts/subjects-mega-menu";
 import { cn } from "@/utils";
 
 const NAV_ITEMS = [
-  { title: "Home", href: ROUTES.home },
-  { title: "Subjects", href: ROUTES.courses },
+  { title: "Curricula & Subjects", href: "/subjects" },
+  { title: "Courses", href: ROUTES.courses },
+  { title: "Live Classes", href: "/#live" },
   { title: "About", href: ROUTES.about },
   { title: "Help", href: ROUTES.help },
   { title: "Contact", href: ROUTES.contact },
@@ -53,23 +54,35 @@ function PublicHeaderInner() {
   }, []);
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-slate-200 bg-white">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:h-[4.5rem]">
-        
-        {/* Left: Brand Logo */}
-        <div className="flex h-full shrink-0 items-center">
-          <Logo className="shrink-0 bg-transparent" />
-        </div>
+    <header className="sticky top-0 z-50 w-full border-b border-[#ECEAF5] bg-white">
+      <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-4 px-6 py-4">
+        {/* Left: Campus LMS 2x2 geometric mark + brand name */}
+        <Link
+          href={ROUTES.home}
+          aria-label={`${siteConfig.name} home`}
+          className="flex shrink-0 items-center gap-2.5 text-[#14132B] no-underline hover:text-[#14132B]"
+        >
+          <span className="grid grid-cols-2 gap-[3px]" aria-hidden="true">
+            <i className="h-3.5 w-3.5 rounded-[4px] bg-[#FF5A4E]" />
+            <i className="h-3.5 w-3.5 rounded-full bg-[#6C4CF5]" />
+            <i className="h-3.5 w-3.5 rounded-full bg-[#00A88F]" />
+            <i className="h-3.5 w-3.5 rounded-[4px] bg-[#FFB020]" />
+          </span>
+          <b className="text-[22px] font-extrabold tracking-[-0.02em] text-[#14132B] sm:text-[24px]">
+            {siteConfig.name}
+          </b>
+        </Link>
 
         {/* Center: Navigation Links with Subjects MegaMenu */}
-        <nav aria-label="Main navigation" className="hidden items-center gap-1 lg:flex xl:gap-2">
+        <nav aria-label="Main navigation" className="hidden items-center gap-6 font-semibold lg:flex">
           {NAV_ITEMS.map((item) => {
-            if (item.title === "Subjects") {
+            if (item.title === "Curricula & Subjects") {
               return (
                 <SubjectsMegaMenu
                   key={item.title}
                   pathname={pathname}
                   search={search}
+                  label="Curricula & Subjects"
                 />
               );
             }
@@ -80,32 +93,26 @@ function PublicHeaderInner() {
                 key={item.title}
                 href={item.href}
                 className={cn(
-                  "relative px-3 py-2 text-sm font-medium transition-colors duration-200",
+                  "py-2.5 text-[15px] font-semibold transition-[box-shadow,color] duration-150",
                   active
-                    ? "font-semibold text-[#1D4ED8]"
-                    : "text-slate-600 hover:text-[#1D4ED8]"
+                    ? "text-[#14132B] shadow-[inset_0_-3px_0_#FF5A4E]"
+                    : "text-[#14132B] hover:text-[#6C4CF5]"
                 )}
               >
-                <span>{item.title}</span>
-                {active && (
-                  <span
-                    aria-hidden
-                    className="absolute inset-x-3 -bottom-1 h-0.5 rounded-full bg-[#1D4ED8]"
-                  />
-                )}
+                {item.title}
               </Link>
             );
           })}
         </nav>
 
-        {/* Right side: Auth Actions (Dashboard is strictly inside dropdown) & Mobile Toggle */}
+        {/* Right side: Auth Actions & Mobile Toggle */}
         <div className="flex shrink-0 items-center gap-3">
           <PublicAuthActions />
 
           {/* Mobile hamburger toggle */}
           <button
             type="button"
-            className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 lg:hidden"
+            className="inline-flex h-[46px] w-[46px] cursor-pointer items-center justify-center rounded-[14px] border-2 border-[#14132B] bg-white text-[#14132B] transition-colors hover:bg-[#F3F1FB] lg:hidden"
             aria-expanded={mobileOpen}
             aria-controls="mobile-navigation"
             aria-label={mobileOpen ? "Close menu" : "Open menu"}
@@ -122,7 +129,7 @@ function PublicHeaderInner() {
           <button
             type="button"
             aria-label="Close menu overlay"
-            className="fixed inset-0 top-16 z-40 bg-slate-900/20 lg:hidden"
+            className="fixed inset-0 top-[78px] z-40 bg-[#14132B]/20 lg:hidden"
             onClick={closeMobileMenu}
           />
 
@@ -131,11 +138,11 @@ function PublicHeaderInner() {
             role="dialog"
             aria-modal="true"
             aria-label="Mobile navigation"
-            className="fixed inset-x-0 top-16 z-50 flex max-h-[calc(100dvh-4rem)] flex-col border-b border-slate-200 bg-white shadow-xl lg:hidden"
+            className="fixed inset-x-0 top-[78px] z-50 flex max-h-[calc(100dvh-78px)] flex-col border-b border-[#ECEAF5] bg-white shadow-xl lg:hidden"
           >
-            <nav aria-label="Mobile navigation" className="mx-auto w-full max-w-7xl space-y-1.5 p-4">
+            <nav aria-label="Mobile navigation" className="mx-auto w-full max-w-[1280px] space-y-1.5 p-4">
               {NAV_ITEMS.map((item) => {
-                if (item.title === "Subjects") {
+                if (item.title === "Curricula & Subjects") {
                   return (
                     <SubjectsMobileMenu
                       key={item.title}
@@ -153,10 +160,10 @@ function PublicHeaderInner() {
                     href={item.href}
                     onClick={closeMobileMenu}
                     className={cn(
-                      "flex items-center rounded-xl px-4 py-3 text-sm font-semibold transition-colors duration-200",
+                      "flex items-center rounded-xl px-4 py-3 text-sm font-semibold transition-colors duration-150",
                       active
-                        ? "bg-blue-50 text-[#1D4ED8]"
-                        : "text-slate-700 hover:bg-slate-50 hover:text-[#1D4ED8]"
+                        ? "bg-[#FFE9E7] text-[#D93A2E]"
+                        : "text-[#14132B] hover:bg-[#F3F1FB] hover:text-[#6C4CF5]"
                     )}
                   >
                     {item.title}
@@ -165,7 +172,7 @@ function PublicHeaderInner() {
               })}
             </nav>
 
-            <div className="border-t border-slate-200 bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            <div className="border-t border-[#ECEAF5] bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
               <PublicAuthActions mobile onNavigate={closeMobileMenu} />
             </div>
           </div>

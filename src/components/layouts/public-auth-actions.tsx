@@ -67,38 +67,38 @@ export function PublicAuthActions({ mobile = false, onNavigate }: PublicAuthActi
   if (!isAuthenticated || !user) {
     if (mobile) {
       return (
-        <div className="flex flex-col gap-2 pt-1">
+        <div className="flex flex-col gap-2.5 pt-1">
           <Link
             href={ROUTES.auth.login}
             onClick={onNavigate}
-            className="flex items-center justify-center rounded-xl border border-slate-300 bg-white py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 hover:text-[#1D4ED8]"
+            className="flex items-center justify-center rounded-full border-2 border-[#14132B] bg-white px-[18px] py-2.5 text-[15px] font-semibold text-[#14132B] transition-colors hover:text-[#6C4CF5]"
           >
-            Log in
+            Log In
           </Link>
           <Link
             href={ROUTES.auth.register}
             onClick={onNavigate}
-            className="flex items-center justify-center rounded-xl bg-[#1D4ED8] py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1E40AF]"
+            className="flex items-center justify-center rounded-full bg-[#14132B] px-5 py-3 text-[15px] font-bold text-white transition-colors hover:bg-[#2a2850]"
           >
-            Get Started
+            Sign Up
           </Link>
         </div>
       );
     }
 
     return (
-      <div className="flex items-center gap-4">
+      <div className="hidden items-center gap-2.5 sm:flex">
         <Link
           href={ROUTES.auth.login}
-          className="text-sm font-semibold text-slate-700 transition-colors hover:text-[#1D4ED8]"
+          className="rounded-full border-2 border-[#14132B] bg-white px-[18px] py-[9px] text-[15px] font-semibold leading-none text-[#14132B] transition-colors hover:text-[#6C4CF5]"
         >
-          Log in
+          Log In
         </Link>
         <Link
           href={ROUTES.auth.register}
-          className="inline-flex items-center justify-center rounded-xl bg-[#1D4ED8] px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#1E40AF]"
+          className="rounded-full bg-[#14132B] px-5 py-[11px] text-[15px] font-bold leading-none text-white transition-colors hover:bg-[#2a2850]"
         >
-          Get Started
+          Sign Up
         </Link>
       </div>
     );
