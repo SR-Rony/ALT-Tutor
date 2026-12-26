@@ -1,81 +1,144 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, BookOpen, Sparkles } from "lucide-react";
+import { useMemo, useState } from "react";
+import { ArrowRight } from "lucide-react";
 import { ROUTES } from "@/constants";
-import { useCoursesCatalog } from "@/hooks";
-import { CourseCard, CourseCardSkeleton } from "@/components/public/courses/course-card";
-import { mockCourses } from "@/data/mock/courses.mock";
+import { useCourses } from "@/hooks";
+import { cn } from "@/utils";
+
+const CARD_PALETTES = [
+  { bg: "#FFE9E7", tag: "#D93A2E" },
+  { bg: "#EEEAFE", tag: "#4B2FCF" },
+  { bg: "#DDF5F0", tag: "#00806D" },
+  { bg: "#FFF3D9", tag: "#8A5A00" },
+];
+
+type PlanLength = "1m" | "6m" | "12m";
 
 export function HomeFeaturedCourses() {
-  const { data, isLoading } = useCoursesCatalog({ limit: 6 });
-  const rawItems = data?.items && data.items.length > 0 ? data.items : mockCourses.slice(0, 6);
+  const { data: courses = [], isLoading } = useCourses();
+  const [plan, setPlan] = useState<PlanLength>("1m");
+
+  const visibleCourses = useMemo(() => courses.slice(0, 8), [courses]);
+
+  const formatPlanPrice = (basePrice: number | string | null | undefined) => {
+    const raw = Number(basePrice ?? 0);
+    if (!raw || raw <= 0) return "Free";
+    const mult = plan === "12m" ? 0.9 : plan === "6m" ? 0.95 : 1;
+    return `৳${Math.round(raw * mult).toLocaleString()}`;
+  };
 
   return (
-    <section id="courses" className="w-full border-t border-slate-200 bg-white py-16 sm:py-20 lg:py-24">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        {/* Section Header */}
-        <div className="flex flex-col items-center justify-between gap-6 md:flex-row md:items-end">
-          <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-100 px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#1D4ED8]">
-              <Sparkles className="h-3.5 w-3.5" />
-              Recorded &amp; Live Courses
-            </span>
-            <h2 className="mt-4 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-              Master Your Syllabus with Expert Courses.
-            </h2>
-            <p className="mt-3 max-w-2xl text-base leading-relaxed text-slate-500">
-              Complete recorded video lessons, chapter quizzes, and structured lecture notes designed by top mentors to help you ace your exams.
-            </p>
-          </div>
-
-          <Link
-            href={ROUTES.courses}
-            className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-[#1D4ED8] px-6 py-3 text-sm font-bold text-white transition-colors hover:bg-blue-800"
-          >
-            <span>Explore All Courses</span>
-            <ArrowRight className="h-4 w-4" />
-          </Link>
+    <section id="courses" className="mx-auto max-w-[1280px] px-6 pb-12 pt-14">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="mb-1.5 text-sm font-bold text-[#6C4CF5]">Courses</p>
+          <h2 className="text-[clamp(34px,4vw,52px)] font-extrabold leading-tight tracking-[-0.02em] text-[#14132B]">
+            Choose your course
+          </h2>
         </div>
 
-        {/* Courses Grid */}
-        <div className="mt-12 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {isLoading ? (
-            Array.from({ length: 6 }).map((_, index) => (
-              <CourseCardSkeleton key={index} />
-            ))
-          ) : rawItems.length > 0 ? (
-            rawItems.map((course) => (
-              <CourseCard key={course.id} course={course} />
-            ))
-          ) : (
-            <div className="col-span-full rounded-2xl border border-dashed border-slate-300 p-12 text-center">
-              <BookOpen className="mx-auto h-12 w-12 text-slate-400" />
-              <p className="mt-4 text-base font-semibold text-slate-700">No courses available at the moment</p>
-              <p className="mt-1 text-sm text-slate-500">New syllabus batches are launching soon!</p>
-            </div>
-          )}
+        <div
+          role="group"
+          aria-label="Plan length"
+          className="flex rounded-full bg-[#F3F1FB] p-1"
+        >
+          {(
+            [
+              { id: "1m", label: "Standard" },
+              { id: "6m", label: "6 months −5%" },
+              { id: "12m", label: "12 months −10%" },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              aria-pressed={plan === item.id}
+              onClick={() => setPlan(item.id)}
+              className={cn(
+                "min-h-[40px] cursor-pointer rounded-full px-4 text-sm font-bold transition",
+                plan === item.id
+                  ? "bg-[#14132B] text-white"
+                  : "bg-transparent text-[#14132B] hover:text-[#6C4CF5]"
+              )}
+            >
+              {item.label}
+            </button>
+          ))}
         </div>
+      </div>
 
-        {/* Bottom Banner for Easy Enrollment */}
-        <div className="mt-12 flex flex-col items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-[#F8FAFC] p-6 sm:flex-row sm:p-8">
-          <div>
-            <h3 className="text-lg font-bold text-slate-900">
-              Not sure which course is right for your curriculum?
-            </h3>
-            <p className="mt-1 text-sm text-slate-500">
-              Filter by Cambridge, Edexcel, IB, SSC, or HSC to find matching video modules and study packs.
-            </p>
-          </div>
-          <Link
-            href={ROUTES.courses}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-[#1D4ED8] hover:text-[#1D4ED8]"
-          >
-            Filter by Curriculum →
-          </Link>
+      <p className="mb-3 text-sm text-[#4A4866]">
+        {isLoading
+          ? "Loading courses…"
+          : `Showing ${visibleCourses.length} course${visibleCourses.length === 1 ? "" : "s"}`}
+      </p>
+
+      {visibleCourses.length === 0 && !isLoading ? (
+        <div className="rounded-[24px] border-2 border-dashed border-[#ECEAF5] p-8 text-center text-sm text-[#4A4866]">
+          No courses published yet.
         </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-[18px] sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {visibleCourses.map((course, idx) => {
+            const palette = CARD_PALETTES[idx % CARD_PALETTES.length]!;
+            return (
+              <article
+                key={course.id}
+                className="flex flex-col overflow-hidden rounded-[24px] border-2 border-[#14132B] bg-white transition hover:-translate-y-0.5 hover:shadow-[0_7px_0_#14132B]"
+              >
+                <div
+                  style={{ backgroundColor: palette.bg }}
+                  className="min-h-[150px] border-b-2 border-[#14132B] p-5"
+                >
+                  <span
+                    style={{ color: palette.tag }}
+                    className="inline-block rounded-full bg-white px-3 py-1 text-xs font-bold"
+                  >
+                    {course.category?.name ?? "Course"}
+                  </span>
+                  <h3 className="mt-4 text-[24px] font-extrabold leading-[1.1] text-[#14132B]">
+                    {course.title}
+                  </h3>
+                </div>
+
+                <div className="flex flex-1 flex-col justify-between gap-4 p-5">
+                  <ul className="grid grid-cols-2 gap-1.5 text-sm text-[#4A4866]">
+                    <li>Key Concepts</li>
+                    <li>Question Bank</li>
+                    <li>Past Papers</li>
+                    <li>Practice Exams</li>
+                  </ul>
+
+                  <div className="flex items-center justify-between gap-3 border-t border-[#ECEAF5] pt-3">
+                    <span className="text-[28px] font-extrabold leading-none text-[#14132B]">
+                      {formatPlanPrice(course.price)}
+                    </span>
+                    <Link
+                      href={ROUTES.courseDetail(course.slug)}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[#14132B] px-4 py-2.5 text-sm font-bold text-white no-underline transition hover:bg-[#2a2850]"
+                    >
+                      View
+                      <ArrowRight className="h-4 w-4" aria-hidden />
+                    </Link>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      <div className="mt-7 flex justify-center">
+        <Link
+          href={ROUTES.courses}
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-full border-2 border-[#14132B] bg-white px-6 text-sm font-bold text-[#14132B] no-underline transition hover:bg-[#F3F1FB]"
+        >
+          Browse all courses
+          <ArrowRight className="h-4 w-4" aria-hidden />
+        </Link>
       </div>
     </section>
   );
 }
-

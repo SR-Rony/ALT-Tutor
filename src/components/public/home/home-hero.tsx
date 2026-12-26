@@ -1,599 +1,737 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
-import {
-  ArrowRight,
-  BookOpen,
-  CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
-  CreditCard,
-  Lock,
-  Play,
-  RotateCcw,
-  Sparkles,
-  Star,
-  Volume2,
-  X,
-} from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowRight, CheckSquare, ChevronDown, Wallet } from "lucide-react";
 import { ROUTES } from "@/constants";
+import { useCourses, useSubjectsMenu } from "@/hooks";
+import { cn } from "@/utils";
 
-interface MockQuestion {
+type SearchScope = "subjects" | "courses";
+
+type SearchHit = {
   id: string;
-  subjectCode: string;
-  boardTarget: string;
-  chapterTitle: string;
-  difficulty: "Easy" | "Medium" | "Hard";
-  questionNumber: string;
-  prompt: string;
-  tokens: string[];
-  duration: string;
-  solvedCount: string;
-  rating: string;
-  markScheme: string[];
-}
-
-const MOCK_QUESTIONS: MockQuestion[] = [
-  {
-    id: "math",
-    subjectCode: "SSC Higher Math",
-    boardTarget: "Dhaka Board Target",
-    chapterTitle: "Mathematics — Chapter 1: Sets & Functions",
-    difficulty: "Medium",
-    questionNumber: "Question 04 (Written • 4 Marks)",
-    prompt:
-      "Given function f(x) = (2x + 1)/(x - 3), where x ≠ 3. Find the domain of the function, compute the inverse function f⁻¹(x), and evaluate f⁻¹(5).",
-    tokens: ["Domain: ℝ \\ {3}", "f⁻¹(x) = (3x + 1)/(x - 2)", "Result = 5.33"],
-    duration: "4m 12s",
-    solvedCount: "14.8k solved",
-    rating: "4.9/5",
-    markScheme: [
-      "[M1] Condition for real definition: x - 3 ≠ 0 ⇒ Domain = ℝ \\ {3}",
-      "[M1] Let y = (2x + 1)/(x - 3) ⇒ xy - 3y = 2x + 1 ⇒ x(y - 2) = 3y + 1",
-      "[A1] Express x: f⁻¹(x) = (3x + 1)/(x - 2)",
-      "[A1] Evaluate: f⁻¹(5) = (3(5) + 1)/(5 - 2) = 16/3 ≈ 5.33",
-    ],
-  },
-  {
-    id: "physics",
-    subjectCode: "SSC Physics",
-    boardTarget: "Rajshahi Board Target",
-    chapterTitle: "Physics — Chapter 3: Force & Laws of Motion",
-    difficulty: "Easy",
-    questionNumber: "Question 02 (Creative • 4 Marks)",
-    prompt:
-      "A 1200 kg car traveling at 20 m/s is brought to rest over a distance of 40 m by applying uniform braking force. Find the deceleration and braking force.",
-    tokens: ["m = 1200 kg", "a = -5 m/s²", "F = 6000 N"],
-    duration: "3m 48s",
-    solvedCount: "18.2k solved",
-    rating: "4.8/5",
-    markScheme: [
-      "[M1] Apply v² = u² + 2as ⇒ 0 = (20)² + 2·a·(40)",
-      "[A1] Calculate a: 80a = -400 ⇒ a = -5 m/s² (deceleration = 5 m/s²)",
-      "[M1] Apply Newton's 2nd Law: F = m · a = 1200 kg · 5 m/s²",
-      "[A1] State final braking force: F = 6,000 N",
-    ],
-  },
-  {
-    id: "chem",
-    subjectCode: "HSC Chemistry",
-    boardTarget: "Chittagong Board Target",
-    chapterTitle: "Chemistry — Chapter 4: Chemical Equilibrium & Kc / Kp",
-    difficulty: "Medium",
-    questionNumber: "Question 06 (CQ • 4 Marks)",
-    prompt:
-      "For the reaction N₂(g) + 3H₂(g) ⇌ 2NH₃(g), derive the relation between Kp and Kc at 400 K and explain the effect of increasing overall system pressure.",
-    tokens: ["Δn = -2", "Kp = Kc(RT)⁻²", "Equilibrium Shifts Right"],
-    duration: "5m 05s",
-    solvedCount: "11.5k solved",
-    rating: "4.9/5",
-    markScheme: [
-      "[M1] Moles difference: Δn = 2 - (1 + 3) = -2",
-      "[A1] Equilibrium relation: Kp = Kc · (RT)^(-2) = Kc / (RT)²",
-      "[M1] Le Chatelier: High pressure shifts equilibrium to fewer gaseous moles",
-      "[A1] Forward reaction favored: NH₃ yield increases",
-    ],
-  },
-  {
-    id: "bio",
-    subjectCode: "SSC Biology",
-    boardTarget: "Comilla Board Target",
-    chapterTitle: "Biology — Chapter 2: Cells & Mitotic Division",
-    difficulty: "Easy",
-    questionNumber: "Question 03 (Creative • 4 Marks)",
-    prompt:
-      "Explain the defining biological events of Anaphase during Mitosis: chromatid separation, spindle fiber contraction, and typical chromosome shapes (V, L, J, I).",
-    tokens: ["Centromere Division", "Spindle Pulling", "Diploid 2n State"],
-    duration: "3m 30s",
-    solvedCount: "16.4k solved",
-    rating: "4.9/5",
-    markScheme: [
-      "[B1] Centromeres divide, splitting sister chromatids into daughter chromosomes",
-      "[B1] Traction spindle fibers contract towards opposite centrosomes",
-      "[B1] Chromosomes assume characteristic shapes: V, L, J, and I according to centromere position",
-      "[B1] Both poles receive an identical diploid (2n) complement of genetic material",
-    ],
-  },
-];
+  group: "subjects" | "courses";
+  title: string;
+  subtitle: string;
+  badge: string;
+  href: string;
+};
 
 export function HomeHero() {
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [isPaused, setIsPaused] = useState(false);
-  const [showMarkScheme, setShowMarkScheme] = useState(false);
-  const [showVideoModal, setShowVideoModal] = useState(false);
-  const [showBuyModal, setShowBuyModal] = useState(false);
+  const router = useRouter();
+  const { data: menu = [] } = useSubjectsMenu();
+  const { data: coursesData } = useCourses();
 
-  const paginate = useCallback(
-    (newDirection: number) => {
-      setShowMarkScheme(false);
-      setCurrentIndex((prev) => {
-        const next = prev + newDirection;
-        if (next < 0) return MOCK_QUESTIONS.length - 1;
-        if (next >= MOCK_QUESTIONS.length) return 0;
-        return next;
+  const [scope, setScope] = useState<SearchScope>("subjects");
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+  const searchBoxRef = useRef<HTMLFormElement>(null);
+
+  const stats = useMemo(() => {
+    const curriculaCount = menu.length;
+    const subjectsCount = menu.reduce((sum, c) => sum + c.subjects.length, 0);
+    const programsCount = menu.reduce(
+      (sum, c) => sum + c.subjects.reduce((s2, sub) => s2 + sub.programs.length, 0),
+      0
+    );
+    const coursesCount = coursesData?.length ?? 0;
+    return {
+      curriculaCount: curriculaCount || 4,
+      subjectsCount: subjectsCount || 13,
+      programsCount: programsCount || 42,
+      coursesCount: coursesCount || 5,
+    };
+  }, [menu, coursesData]);
+
+  const allItems = useMemo<SearchHit[]>(() => {
+    const items: SearchHit[] = [];
+
+    for (const cat of menu) {
+      for (const sub of cat.subjects) {
+        for (const prog of sub.programs) {
+          items.push({
+            id: `prog-${prog.id}`,
+            group: "subjects",
+            title: `${sub.name} — ${prog.name}`,
+            subtitle: cat.name,
+            badge: "Subject",
+            href: ROUTES.subjectQuestionbank(prog.slug),
+          });
+        }
+      }
+    }
+
+    for (const course of coursesData ?? []) {
+      items.push({
+        id: `course-${course.id}`,
+        group: "courses",
+        title: course.title,
+        subtitle: course.category?.name ?? "Course",
+        badge: Number(course.price ?? 0) <= 0 ? "Free" : `৳${course.price}`,
+        href: ROUTES.courseDetail(course.slug),
       });
-    },
-    []
-  );
+    }
 
-  const goToSlide = (index: number) => {
-    setShowMarkScheme(false);
-    setCurrentIndex(index);
+    return items;
+  }, [menu, coursesData]);
+
+  const suggestions = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const scoped = allItems.filter((item) => item.group === scope);
+    const pool = q
+      ? scoped.filter(
+          (item) =>
+            item.title.toLowerCase().includes(q) ||
+            item.subtitle.toLowerCase().includes(q)
+        )
+      : scoped;
+    return pool.slice(0, 8);
+  }, [allItems, query, scope]);
+
+  useEffect(() => {
+    const onPointerDown = (e: MouseEvent) => {
+      if (searchBoxRef.current && !searchBoxRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    return () => document.removeEventListener("mousedown", onPointerDown);
+  }, []);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (suggestions[0]) {
+      setOpen(false);
+      router.push(suggestions[0].href);
+      return;
+    }
+    router.push(scope === "courses" ? ROUTES.courses : "/#curricula");
   };
 
-  // Auto-slide questions every 5 seconds (paused when user hovers over card)
-  useEffect(() => {
-    if (isPaused) return;
-    const interval = setInterval(() => {
-      paginate(1);
-    }, 5000);
-    return () => clearInterval(interval);
-  }, [isPaused, paginate]);
-
-  const activeQuestion = MOCK_QUESTIONS[currentIndex];
-
   return (
-    <section id="hero" className="relative w-full border-b border-slate-200 bg-[#F8FAFC]">
-      <div className="relative mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:py-20 xl:py-24">
-        {/* Two-Column Grid: Left Text, Right Visual Interactive Mockup */}
-        <div className="grid items-center gap-10 lg:grid-cols-[1.1fr_1fr] lg:gap-12 xl:gap-16">
-          
-          {/* Left Column: Text & CTAs */}
-          <div className="max-w-2xl text-left">
-            {/* Small Badge on top: Trusted by SSC & HSC Students */}
-            <div className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-3.5 py-1.5 text-xs font-semibold text-[#1D4ED8] sm:text-sm">
-              <span className="h-2 w-2 rounded-full bg-[#1D4ED8]" aria-hidden />
-              <span>Trusted by SSC & HSC Students</span>
-            </div>
-
-            {/* Main Headline: Clean, bold academic font, slate-900, strictly NO gradients */}
-            <h1 className="mt-5 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-5xl lg:text-[3.25rem] xl:text-[3.65rem] leading-[1.15]">
-              Master SSC & HSC.
-              <br />
-              Ace Every Exam.
-            </h1>
-
-            {/* Sub-headline */}
-            <p className="mt-5 max-w-xl text-base leading-relaxed text-slate-600 sm:text-lg lg:text-xl">
-              Your all-in-one digital school. Practice from a massive Question Bank, solve Past Papers, take custom Practice Exams, and master Key Concepts.
-            </p>
-
-            {/* CTA Buttons */}
-            <div className="mt-8 flex flex-col gap-3.5 sm:flex-row sm:items-center">
-              {/* Primary Button: Solid Blue #1D4ED8 */}
-              <Link
-                href={ROUTES.auth.register}
-                className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[#1D4ED8] px-6 text-base font-semibold text-white shadow-sm transition-colors hover:bg-[#1E40AF]"
-              >
-                <span>Start Free Practice</span>
-                <ArrowRight className="h-4 w-4" aria-hidden />
-              </Link>
-
-              {/* Secondary Button: Outline/Solid Gray */}
-              <Link
-                href="#question-bank"
-                className="inline-flex h-12 items-center justify-center rounded-xl border border-slate-300 bg-white px-6 text-base font-semibold text-slate-700 shadow-sm transition-colors hover:border-slate-400 hover:bg-slate-50 hover:text-slate-900"
-              >
-                <span>Explore Features</span>
-              </Link>
-            </div>
-
-            {/* Trust highlights */}
-            <div className="mt-8 flex flex-wrap items-center gap-y-2 gap-x-6 text-xs font-medium text-slate-500">
-              <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4 text-[#1D4ED8]" aria-hidden />
-                Chapter-wise topic questions
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4 text-[#1D4ED8]" aria-hidden />
-                Board-aligned video solutions
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4 text-[#1D4ED8]" aria-hidden />
-                Instant mark schemes
-              </span>
-            </div>
+    <div className="bg-white text-[#14132B]">
+      {/* Hero Section */}
+      <section
+        id="top"
+        className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-12 px-6 pb-14 pt-12 md:pt-16"
+      >
+        {/* Left Column */}
+        <div className="min-w-0 flex-[999_1_520px]">
+          <div className="mb-5 flex flex-wrap gap-2">
+            <span className="rounded-full bg-[#FFE9E7] px-3 py-1 text-sm font-bold text-[#B3261E]">
+              Cambridge
+            </span>
+            <span className="rounded-full bg-[#EEEAFE] px-3 py-1 text-sm font-bold text-[#4B2FCF]">
+              Pearson Edexcel
+            </span>
+            <span className="rounded-full bg-[#DDF5F0] px-3 py-1 text-sm font-bold text-[#00695A]">
+              IB
+            </span>
+            <span className="rounded-full bg-[#FFF3D9] px-3 py-1 text-sm font-bold text-[#8A5A00]">
+              NCTB(EV)
+            </span>
           </div>
 
-          {/* Right Column: Premium CSS/HTML Mockup Card with Sliding Questions */}
-          <div
-            className="relative mx-auto w-full max-w-xl lg:max-w-none"
-            onMouseEnter={() => setIsPaused(true)}
-            onMouseLeave={() => setIsPaused(false)}
+          <h1 className="text-[clamp(44px,6vw,78px)] font-extrabold leading-[0.98] tracking-[-0.025em] text-[#14132B]">
+            Every subject.
+            <br />
+            Every curriculum.
+            <br />
+            <span className="text-[#6C4CF5]">Live</span> and{" "}
+            <span className="text-[#FF5A4E]">on demand.</span>
+          </h1>
+
+          <p className="my-6 max-w-[560px] text-[19px] leading-relaxed text-[#4A4866] sm:text-[20px]">
+            Pick subjects from Cambridge, Edexcel, IB or NCTB(EV). Study key concepts,
+            practise from the question bank, open past papers, sit timed exams and join
+            live classes online.
+          </p>
+
+          {/* Search Pill */}
+          <form
+            ref={searchBoxRef}
+            role="search"
+            onSubmit={handleSubmit}
+            autoComplete="off"
+            className="relative z-20 flex max-w-[660px] items-center rounded-full border-2 border-[#14132B] bg-white p-[5px] transition-shadow focus-within:shadow-[0_0_0_4px_#EEEAFE]"
           >
-            {/* Floating Flat Badge 1: Top-Right (🎯 Question Bank) */}
-            <div className="absolute -top-4 -right-2 z-20 hidden sm:flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-lg shadow-slate-200/50">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-base">
-                🎯
-              </span>
-              <div>
-                <p className="text-xs font-bold text-slate-900">Question Bank</p>
-                <p className="text-[11px] text-slate-500">50,000+ Topic Questions</p>
-              </div>
-            </div>
-
-            {/* Floating Flat Badge 2: Bottom-Left (📝 Practice Exam) */}
-            <div className="absolute -bottom-4 -left-2 z-20 hidden sm:flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-lg shadow-slate-200/50">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-50 text-base">
-                📝
-              </span>
-              <div>
-                <p className="text-xs font-bold text-slate-900">Practice Exam</p>
-                <p className="text-[11px] text-slate-500">Timed Board Simulations</p>
-              </div>
-            </div>
-
-            {/* Main Mockup Card Container */}
-            <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-xl shadow-slate-200/60 sm:p-6">
-              
-              {/* Window Frame Header with Next/Prev Slider Controls */}
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <div className="flex items-center gap-1.5">
-                  <span className="h-3 w-3 rounded-full bg-slate-200" aria-hidden />
-                  <span className="h-3 w-3 rounded-full bg-slate-200" aria-hidden />
-                  <span className="h-3 w-3 rounded-full bg-slate-200" aria-hidden />
-                </div>
-                
-                <div className="flex items-center gap-2">
-                  <BookOpen className="h-3.5 w-3.5 text-slate-400" aria-hidden />
-                  <span className="text-xs font-medium text-slate-500">
-                    Alt Tutor Question Bank • SSC / HSC
-                  </span>
-                </div>
-
-                {/* Question Slide Controls */}
-                <div className="flex items-center gap-1.5">
-                  <span className="text-[11px] font-semibold text-slate-500 mr-1 hidden sm:inline">
-                    {currentIndex + 1} / {MOCK_QUESTIONS.length}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => paginate(-1)}
-                    className="flex h-6 w-6 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 hover:text-[#1D4ED8]"
-                    aria-label="Previous question"
-                  >
-                    <ChevronLeft className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => paginate(1)}
-                    className="flex h-6 w-6 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 hover:text-[#1D4ED8]"
-                    aria-label="Next question"
-                  >
-                    <ChevronRight className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Mockup Card Sliding Body */}
-              <div className="relative mt-4 min-h-[300px]">
-                <div key={activeQuestion.id} className="space-y-4">
-                  {/* Subject & Chapter Title with Difficulty and Action Badges */}
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-bold uppercase tracking-wider text-[#1D4ED8]">
-                            {activeQuestion.subjectCode}
-                          </span>
-                          <span className="text-xs text-slate-300">•</span>
-                          <span className="text-xs text-slate-500">{activeQuestion.boardTarget}</span>
-                        </div>
-                        <h3 className="mt-1 text-base font-bold text-slate-900 sm:text-lg">
-                          {activeQuestion.chapterTitle}
-                        </h3>
-                      </div>
-
-                      {/* Badges: Difficulty & "Buy Question" */}
-                      <div className="flex items-center gap-2">
-                        {activeQuestion.difficulty === "Easy" ? (
-                          <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
-                            Easy
-                          </span>
-                        ) : (
-                          <span className="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-bold text-[#F59E0B]">
-                            Medium
-                          </span>
-                        )}
-                        {/* Interactive Buy Question Badge using Secondary Accent Warm Amber #F59E0B */}
-                        <button
-                          type="button"
-                          onClick={() => setShowBuyModal(true)}
-                          className="inline-flex items-center gap-1 rounded-md bg-[#F59E0B] px-2.5 py-0.5 text-xs font-bold text-slate-900 shadow-sm transition-colors hover:bg-amber-400"
-                        >
-                          <Lock className="h-3 w-3" aria-hidden />
-                          <span>Buy Question</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Question Prompt Preview Box */}
-                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                      <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
-                        <span>{activeQuestion.questionNumber}</span>
-                        <span className="text-[#1D4ED8]">{activeQuestion.boardTarget}</span>
-                      </div>
-                      <p className="mt-2 text-sm font-medium leading-relaxed text-slate-800">
-                        {activeQuestion.prompt}
-                      </p>
-
-                      {/* Formula / Working pill badges */}
-                      <div className="mt-3 flex flex-wrap items-center gap-2">
-                        {activeQuestion.tokens.map((token, idx) => (
-                          <span
-                            key={idx}
-                            className={`rounded-md border border-slate-200 bg-white px-2 py-1 font-mono text-[11px] ${
-                              idx === activeQuestion.tokens.length - 1
-                                ? "font-semibold text-[#1D4ED8]"
-                                : "text-slate-700"
-                            }`}
-                          >
-                            {token}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Interactive Mark Scheme Reveal */}
-                    {showMarkScheme && (
-                      <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-4 text-xs">
-                        <div className="flex items-center justify-between pb-2 border-b border-blue-100">
-                          <span className="font-bold text-[#1D4ED8]">
-                            Official Mark Scheme & Steps (4 Marks)
-                          </span>
-                          <span className="rounded bg-white px-2 py-0.5 font-mono text-[10px] text-slate-500 border border-blue-100">
-                            Board Verified
-                          </span>
-                        </div>
-                        <ul className="mt-2.5 space-y-1.5 font-mono text-slate-700">
-                          {activeQuestion.markScheme.map((step, sIdx) => (
-                            <li key={sIdx} className="flex items-start gap-2">
-                              <span className="text-[#1D4ED8] font-bold">✓</span>
-                              <span>{step}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-
-                    {/* Video Solution Play Button & Solutions Row */}
-                    <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                      <div className="flex items-center gap-2">
-                        {/* Play button for video solutions (Solid Blue #1D4ED8) */}
-                        <button
-                          type="button"
-                          onClick={() => setShowVideoModal(true)}
-                          className="inline-flex items-center gap-2 rounded-lg bg-[#1D4ED8] px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#1E40AF]"
-                        >
-                          <Play className="h-3.5 w-3.5 fill-current" aria-hidden />
-                          <span>Watch Solution ({activeQuestion.duration})</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setShowMarkScheme(!showMarkScheme)}
-                          className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${
-                            showMarkScheme
-                              ? "border-[#1D4ED8] bg-blue-50 text-[#1D4ED8]"
-                              : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900"
-                          }`}
-                        >
-                          <Sparkles className="h-3.5 w-3.5 text-[#F59E0B]" aria-hidden />
-                          <span>{showMarkScheme ? "Hide Scheme" : "Mark Scheme"}</span>
-                        </button>
-                      </div>
-
-                      {/* Student stats & Rating */}
-                      <div className="flex items-center gap-1.5 text-xs text-slate-500">
-                        <div className="flex items-center text-[#F59E0B]">
-                          {[...Array(5)].map((_, i) => (
-                            <Star key={i} className="h-3 w-3 fill-current" aria-hidden />
-                          ))}
-                        </div>
-                        <span className="font-semibold text-slate-700">{activeQuestion.rating}</span>
-                        <span>({activeQuestion.solvedCount})</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-              {/* Slide Indicator Dots at bottom of card */}
-              <div className="mt-4 flex items-center justify-center gap-1.5 border-t border-slate-100 pt-3">
-                {MOCK_QUESTIONS.map((q, idx) => (
-                  <button
-                    key={q.id}
-                    type="button"
-                    onClick={() => goToSlide(idx)}
-                    className={`h-1.5 rounded-full transition-all duration-200 ${
-                      idx === currentIndex
-                        ? "w-6 bg-[#1D4ED8]"
-                        : "w-2 bg-slate-200 hover:bg-slate-300"
-                    }`}
-                    aria-label={`Go to question ${idx + 1}`}
-                  />
-                ))}
-              </div>
-
-            </div>
-          </div>
-
-        </div>
-      </div>
-
-      {/* Video Solution Modal */}
-      {showVideoModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
-          <div className="relative w-full max-w-2xl rounded-2xl border border-slate-200 bg-white shadow-2xl">
-            {/* Modal Header */}
-            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
-              <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-[#1D4ED8]">
-                  {activeQuestion.subjectCode} • Video Masterclass
-                </span>
-                <h3 className="text-base font-bold text-slate-900">
-                  {activeQuestion.chapterTitle}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowVideoModal(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-                aria-label="Close modal"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            {/* Simulated Video Player */}
-            <div className="relative aspect-video w-full bg-slate-950 flex flex-col justify-between p-4">
-              <div className="flex items-center justify-between text-xs text-slate-300">
-                <span className="font-medium text-slate-200">
-                  {activeQuestion.questionNumber} — Step-by-Step Breakdown
-                </span>
-                <span className="rounded bg-slate-800 px-2 py-0.5 text-[11px] font-mono text-blue-400">
-                  1080p HD
-                </span>
-              </div>
-
-              {/* Center animated visual */}
-              <div className="flex flex-col items-center justify-center text-center">
-                <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#1D4ED8] text-white shadow-lg">
-                  <Play className="h-8 w-8 fill-current pl-1" />
-                </div>
-                <p className="mt-3 text-sm font-semibold text-white">
-                  Full Video Solution Playing
-                </p>
-                <p className="text-xs text-slate-400">
-                  Explained by Expert Mentor • {activeQuestion.duration}
-                </p>
-              </div>
-
-              {/* Progress & Controls */}
-              <div className="space-y-2">
-                <div className="relative h-1.5 w-full rounded-full bg-slate-800">
-                  <div className="absolute left-0 top-0 h-full w-[45%] rounded-full bg-[#1D4ED8]" />
-                  <div className="absolute left-[45%] top-1/2 h-3 w-3 -translate-y-1/2 -translate-x-1/2 rounded-full bg-white shadow-sm" />
-                </div>
-                <div className="flex items-center justify-between text-xs text-slate-300">
-                  <div className="flex items-center gap-3">
-                    <Play className="h-3.5 w-3.5 fill-current text-white" />
-                    <RotateCcw className="h-3.5 w-3.5 cursor-pointer hover:text-white" />
-                    <Volume2 className="h-3.5 w-3.5 cursor-pointer hover:text-white" />
-                    <span className="font-mono text-[11px] text-slate-400">
-                      01:42 / {activeQuestion.duration}
-                    </span>
-                  </div>
-                  <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
-                    Speed 1.0x
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Modal Footer */}
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-slate-200 px-5 py-3.5 bg-slate-50 rounded-b-2xl">
-              <span className="text-xs text-slate-500">
-                Over 14,000+ students used this solution to prepare for board exams.
-              </span>
-              <div className="flex items-center gap-2">
-                <Link
-                  href={ROUTES.courses}
-                  className="rounded-lg bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF]"
-                  onClick={() => setShowVideoModal(false)}
-                >
-                  Explore All Video Courses
-                </Link>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Buy Question Instant Purchase Modal */}
-      {showBuyModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
-          <div className="relative w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
-            <div className="flex items-start justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 text-[#F59E0B]">
-                  <CreditCard className="h-5 w-5" />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-slate-900">
-                    Unlock Premium Question
-                  </h3>
-                  <p className="text-xs text-slate-500">
-                    Instant access to complete written solution & video
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowBuyModal(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
-              <p className="text-xs font-bold uppercase text-[#1D4ED8]">
-                {activeQuestion.subjectCode}
-              </p>
-              <p className="mt-1 text-sm font-semibold text-slate-800">
-                {activeQuestion.chapterTitle}
-              </p>
-              <p className="mt-2 text-xs text-slate-600 line-clamp-2">
-                {activeQuestion.prompt}
-              </p>
-
-              <div className="mt-3 flex items-center justify-between border-t border-slate-200 pt-2 text-xs">
-                <span className="text-slate-500">Price per solution:</span>
-                <span className="font-bold text-[#F59E0B]">5 Credits (৳5)</span>
-              </div>
-            </div>
-
-            <div className="mt-5 flex gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  alert(`Successfully unlocked question: ${activeQuestion.chapterTitle}!`);
-                  setShowBuyModal(false);
+            <div className="relative flex-none">
+              <label htmlFor="heroScope" className="sr-only">
+                Search in
+              </label>
+              <select
+                id="heroScope"
+                value={scope}
+                onChange={(e) => {
+                  setScope(e.target.value as SearchScope);
+                  setOpen(true);
                 }}
-                className="flex-1 rounded-xl bg-[#1D4ED8] py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#1E40AF]"
+                className={cn(
+                  "h-[46px] cursor-pointer appearance-none rounded-l-full border-r py-0 pl-[18px] pr-9 text-[15px] font-bold outline-none transition-colors sm:text-[16px]",
+                  scope === "subjects"
+                    ? "border-[#C9BEFB] bg-[#EEEAFE] text-[#4B2FCF] hover:bg-[#E0D9FD]"
+                    : "border-[#FFC2BD] bg-[#FFE9E7] text-[#B3261E] hover:bg-[#FFDAD6]"
+                )}
               >
-                Confirm Unlock (5 Credits)
-              </button>
-              <Link
-                href={ROUTES.auth.register}
-                className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                Get Free Account
-              </Link>
+                <option value="subjects" className="bg-[#EEEAFE] font-bold text-[#4B2FCF]">
+                  Curricula &amp; Subjects
+                </option>
+                <option value="courses" className="bg-[#FFE9E7] font-bold text-[#B3261E]">
+                  Courses
+                </option>
+              </select>
+              <ChevronDown
+                className={cn(
+                  "pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 stroke-[3]",
+                  scope === "subjects" ? "text-[#4B2FCF]" : "text-[#B3261E]"
+                )}
+                aria-hidden
+              />
             </div>
-          </div>
+
+            <label htmlFor="heroq" className="sr-only">
+              Search curricula, subjects and courses
+            </label>
+            <input
+              id="heroq"
+              type="search"
+              value={query}
+              onFocus={() => setOpen(true)}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setOpen(true);
+              }}
+              placeholder={
+                scope === "subjects"
+                  ? "Search by subject or code"
+                  : "Search courses..."
+              }
+              className="h-[46px] min-w-0 flex-1 border-0 bg-transparent px-4 text-[16px] text-[#14132B] outline-none placeholder:text-[#5E5C78]"
+            />
+
+            <button
+              type="submit"
+              className="h-[46px] flex-none cursor-pointer rounded-full bg-[#6C4CF5] px-6 text-[16px] font-bold text-white transition-colors hover:bg-[#4B2FCF]"
+            >
+              Search
+            </button>
+
+            {open && (
+              <div
+                role="listbox"
+                aria-label="Search suggestions"
+                className="absolute -left-[2px] -right-[2px] top-[calc(100%+8px)] max-h-[min(400px,60vh)] overflow-auto rounded-[18px] border border-[#D5D2E6] bg-white p-2 shadow-[0_12px_30px_rgba(20,19,43,0.14)]"
+              >
+                <div
+                  className={cn(
+                    "flex justify-between gap-3 px-3 py-1.5 text-[13px] font-bold",
+                    scope === "subjects" ? "text-[#4B2FCF]" : "text-[#B3261E]"
+                  )}
+                >
+                  <span>
+                    {scope === "subjects" ? "Curricula & Subjects" : "Courses"}
+                  </span>
+                  <span>{suggestions.length} found</span>
+                </div>
+                {suggestions.length === 0 ? (
+                  <p className="px-3 py-2.5 text-sm text-[#4A4866]">
+                    No matches found. Try another keyword.
+                  </p>
+                ) : (
+                  suggestions.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setOpen(false);
+                        router.push(item.href);
+                      }}
+                      className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-[14px] px-3 py-2.5 text-left transition-colors hover:bg-[#F3F1FB]"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <b className="block truncate text-[15px] leading-snug text-[#14132B]">
+                          {item.title}
+                        </b>
+                        <small className="block truncate text-[13px] text-[#5E5C78]">
+                          {item.subtitle}
+                        </small>
+                      </span>
+                      <em className="flex-none text-xs font-bold not-italic text-[#5E5C78]">
+                        {item.badge}
+                      </em>
+                    </button>
+                  ))
+                )}
+              </div>
+            )}
+          </form>
+
+          <p className="mt-4 text-sm text-[#5E5C78]">
+            {stats.curriculaCount} curricula · {stats.subjectsCount} subjects ·{" "}
+            {stats.programsCount} programs · {stats.coursesCount} courses
+          </p>
         </div>
-      )}
-    </section>
+
+        {/* Right Column: Teacher & Students Illustration + Floating Badges */}
+        <div className="relative mx-auto block min-w-0 flex-[1_1_400px] max-w-[480px]">
+          <svg
+            className="block aspect-[480/560] h-auto w-full rounded-[34px] object-cover"
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 480 560"
+            role="img"
+            aria-labelledby="teachT"
+          >
+            <title id="teachT">
+              A smiling teacher points to a formula on the board while students learn
+              together
+            </title>
+            <defs>
+              <clipPath id="teachClip">
+                <rect width="480" height="560" rx="34" />
+              </clipPath>
+              <linearGradient id="teachBg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stopColor="#7B5CFF" />
+                <stop offset="1" stopColor="#5A3BE6" />
+              </linearGradient>
+            </defs>
+            <g clipPath="url(#teachClip)">
+              <rect width="480" height="560" fill="url(#teachBg)" />
+              <circle cx="452" cy="300" r="46" fill="#FFB020" opacity=".9" />
+              <circle cx="24" cy="300" r="14" fill="#FF5A4E" />
+              <circle cx="300" cy="30" r="6" fill="#fff" opacity=".45" />
+              <path
+                d="M0 440 Q240 400 480 440 V560 H0Z"
+                fill="#4B2FCF"
+                opacity=".5"
+              />
+
+              {/* board */}
+              <rect x="30" y="54" width="268" height="182" rx="18" fill="#2A2850" />
+              <rect x="40" y="64" width="248" height="162" rx="12" fill="#14132B" />
+              <text
+                x="62"
+                y="118"
+                fontFamily="system-ui,sans-serif"
+                fontWeight="800"
+                fontSize="40"
+                fill="#fff"
+              >
+                F = ma
+              </text>
+              <text
+                x="64"
+                y="150"
+                fontFamily="system-ui,sans-serif"
+                fontWeight="600"
+                fontSize="16"
+                fill="#C9C7E0"
+              >
+                a = (v − u) / t
+              </text>
+              <path
+                d="M62 208 V168 M62 208 H150"
+                stroke="#C9C7E0"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                fill="none"
+              />
+              <path
+                d="M64 204 L140 174"
+                stroke="#FFB020"
+                strokeWidth="4"
+                strokeLinecap="round"
+              />
+              <circle cx="246" cy="104" r="20" fill="#00A88F" />
+              <path
+                d="M236 104 L243 111 L257 96"
+                fill="none"
+                stroke="#fff"
+                strokeWidth="4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M196 170 l6 12 l13 2 l-10 9 l3 13 l-12 -7 l-12 7 l3 -13 l-10 -9 l13 -2z"
+                fill="#FFB020"
+              />
+              <rect x="80" y="236" width="140" height="8" rx="4" fill="#2A2850" />
+
+              {/* speech bubble */}
+              <rect x="312" y="50" width="152" height="52" rx="26" fill="#fff" />
+              <path d="M370 100 L384 124 L392 100Z" fill="#fff" />
+              <text
+                x="388"
+                y="82"
+                textAnchor="middle"
+                fontFamily="system-ui,sans-serif"
+                fontWeight="700"
+                fontSize="17"
+                fill="#14132B"
+              >
+                Great question!
+              </text>
+
+              {/* teacher */}
+              <g>
+                <circle cx="372" cy="146" r="15" fill="#1A1414" />
+                <ellipse cx="372" cy="190" rx="33" ry="37" fill="#A8683F" />
+                <path
+                  d="M339 186 Q336 146 372 144 Q408 146 405 186 Q398 162 372 160 Q348 162 339 186Z"
+                  fill="#1A1414"
+                />
+                <ellipse cx="339" cy="194" rx="6" ry="9" fill="#97592F" />
+                <ellipse cx="405" cy="194" rx="6" ry="9" fill="#97592F" />
+                <circle cx="339" cy="205" r="3" fill="#FFB020" />
+                <circle cx="405" cy="205" r="3" fill="#FFB020" />
+                <circle
+                  cx="359"
+                  cy="192"
+                  r="10"
+                  fill="none"
+                  stroke="#14132B"
+                  strokeWidth="2.5"
+                />
+                <circle
+                  cx="385"
+                  cy="192"
+                  r="10"
+                  fill="none"
+                  stroke="#14132B"
+                  strokeWidth="2.5"
+                />
+                <path d="M369 191 H375" stroke="#14132B" strokeWidth="2.5" />
+                <circle cx="359" cy="193" r="3.5" fill="#1A1414" />
+                <circle cx="385" cy="193" r="3.5" fill="#1A1414" />
+                <path
+                  d="M356 178 Q360 175 365 177 M379 177 Q384 175 388 178"
+                  fill="none"
+                  stroke="#1A1414"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M359 210 Q372 222 385 210 Q372 215 359 210Z"
+                  fill="#fff"
+                  stroke="#6E3424"
+                  strokeWidth="2.4"
+                  strokeLinejoin="round"
+                />
+                <ellipse cx="350" cy="207" rx="6" ry="3.5" fill="#E07A6A" opacity=".45" />
+                <ellipse cx="394" cy="207" rx="6" ry="3.5" fill="#E07A6A" opacity=".45" />
+                <rect x="362" y="222" width="20" height="20" rx="8" fill="#97592F" />
+                <path
+                  d="M334 256 Q334 240 352 238 L392 238 Q410 240 410 256 L432 560 L312 560Z"
+                  fill="#00A88F"
+                />
+                <path
+                  d="M396 238 Q412 242 410 262 L346 430 L322 420Z"
+                  fill="#FF5A4E"
+                />
+                <path
+                  d="M346 430 L322 420"
+                  stroke="#FFB020"
+                  strokeWidth="6"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M402 246 L336 424"
+                  stroke="#FFB020"
+                  strokeWidth="3"
+                  strokeDasharray="2 6"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M318 500 Q372 484 428 500"
+                  stroke="#00806D"
+                  strokeWidth="3"
+                  fill="none"
+                />
+                <path
+                  d="M344 258 Q318 250 306 222"
+                  fill="none"
+                  stroke="#00A88F"
+                  strokeWidth="24"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M310 230 Q300 212 296 196"
+                  fill="none"
+                  stroke="#A8683F"
+                  strokeWidth="16"
+                  strokeLinecap="round"
+                />
+                <circle cx="295" cy="190" r="10" fill="#B8754B" />
+                <path
+                  d="M290 184 L234 128"
+                  stroke="#FFB020"
+                  strokeWidth="5"
+                  strokeLinecap="round"
+                />
+                <circle cx="232" cy="126" r="4" fill="#FF5A4E" />
+                <path
+                  d="M404 262 Q420 300 404 334"
+                  fill="none"
+                  stroke="#00A88F"
+                  strokeWidth="24"
+                  strokeLinecap="round"
+                />
+                <rect
+                  x="378"
+                  y="320"
+                  width="44"
+                  height="56"
+                  rx="6"
+                  fill="#FFF3D9"
+                  transform="rotate(-8 400 348)"
+                />
+                <rect
+                  x="378"
+                  y="320"
+                  width="10"
+                  height="56"
+                  rx="4"
+                  fill="#FF5A4E"
+                  transform="rotate(-8 400 348)"
+                />
+                <circle cx="404" cy="338" r="10" fill="#B8754B" />
+              </g>
+
+              {/* idea */}
+              <g transform="translate(176 262)">
+                <path
+                  d="M-26 -26 l-8 -8 M0 -36 v-12 M26 -26 l8 -8 M-34 0 h-12 M34 0 h12"
+                  stroke="#FFB020"
+                  strokeWidth="4"
+                  strokeLinecap="round"
+                />
+                <circle cx="0" cy="0" r="20" fill="#FFE58A" />
+                <path
+                  d="M-9 16 h18 v8 a4 4 0 0 1 -4 4 h-10 a4 4 0 0 1 -4 -4z"
+                  fill="#C9C7E0"
+                />
+                <path
+                  d="M-6 4 l6 -8 l6 8"
+                  fill="none"
+                  stroke="#FFB020"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </g>
+
+              {/* boy raising hand */}
+              <g>
+                <path
+                  d="M136 438 Q150 380 156 318"
+                  fill="none"
+                  stroke="#FFFFFF"
+                  strokeWidth="22"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M154 336 Q156 316 158 302"
+                  fill="none"
+                  stroke="#9C6038"
+                  strokeWidth="15"
+                  strokeLinecap="round"
+                />
+                <ellipse cx="158" cy="294" rx="11" ry="13" fill="#A8683F" />
+                <path
+                  d="M58 560 L62 452 Q64 426 92 420 L128 420 Q156 426 158 452 L162 560Z"
+                  fill="#FFFFFF"
+                />
+                <path d="M100 420 L110 440 L120 420" fill="#14132B" />
+                <rect x="99" y="398" width="22" height="26" rx="9" fill="#9C6038" />
+                <ellipse cx="110" cy="376" rx="33" ry="35" fill="#A8683F" />
+                <path
+                  d="M77 372 Q74 336 110 334 Q148 336 143 374 Q138 356 120 352 Q102 362 84 360 Q78 364 77 372Z"
+                  fill="#1A1414"
+                />
+                <ellipse cx="77" cy="380" rx="6" ry="9" fill="#97592F" />
+                <ellipse cx="143" cy="380" rx="6" ry="9" fill="#97592F" />
+                <path
+                  d="M92 368 Q98 364 104 367 M116 367 Q122 364 128 368"
+                  fill="none"
+                  stroke="#1A1414"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                />
+                <ellipse cx="98" cy="379" rx="4" ry="5" fill="#1A1414" />
+                <ellipse cx="122" cy="379" rx="4" ry="5" fill="#1A1414" />
+                <circle cx="99.5" cy="377" r="1.4" fill="#fff" />
+                <circle cx="123.5" cy="377" r="1.4" fill="#fff" />
+                <path
+                  d="M100 394 Q110 406 120 394Z"
+                  fill="#fff"
+                  stroke="#6E3424"
+                  strokeWidth="2.4"
+                  strokeLinejoin="round"
+                />
+              </g>
+
+              {/* girl with tablet */}
+              <g>
+                <path
+                  d="M182 560 L186 466 Q188 440 214 436 L250 436 Q276 440 278 466 L282 560Z"
+                  fill="#FFFFFF"
+                />
+                <path
+                  d="M188 452 L270 520"
+                  stroke="#14132B"
+                  strokeWidth="12"
+                  strokeLinecap="round"
+                />
+                <rect x="221" y="414" width="22" height="26" rx="9" fill="#9C6038" />
+                <path
+                  d="M198 392 Q196 360 232 356 Q268 360 266 392 L268 432 Q232 444 196 432Z"
+                  fill="#1A1414"
+                />
+                <ellipse cx="232" cy="394" rx="31" ry="34" fill="#B8754B" />
+                <path
+                  d="M201 388 Q200 356 232 354 Q264 356 263 388 Q256 368 236 366 Q218 376 206 376Z"
+                  fill="#1A1414"
+                />
+                <circle cx="196" cy="378" r="10" fill="#FF5A4E" />
+                <circle cx="268" cy="378" r="10" fill="#FF5A4E" />
+                <path
+                  d="M214 392 Q220 386 226 391 M238 391 Q244 386 250 392"
+                  fill="none"
+                  stroke="#1A1414"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                />
+                <ellipse cx="212" cy="404" rx="6" ry="3.5" fill="#E07A6A" opacity=".45" />
+                <ellipse cx="252" cy="404" rx="6" ry="3.5" fill="#E07A6A" opacity=".45" />
+                <path
+                  d="M222 408 Q232 418 242 408Z"
+                  fill="#fff"
+                  stroke="#6E3424"
+                  strokeWidth="2.4"
+                  strokeLinejoin="round"
+                />
+              </g>
+
+              {/* desk */}
+              <rect x="-10" y="492" width="320" height="80" rx="10" fill="#FFB020" />
+              <rect x="-10" y="492" width="320" height="12" rx="6" fill="#FFC85A" />
+              <g transform="rotate(-10 236 478)">
+                <rect x="190" y="446" width="96" height="64" rx="9" fill="#14132B" />
+                <rect x="196" y="452" width="84" height="52" rx="5" fill="#F3F1FB" />
+                <rect x="196" y="452" width="84" height="22" rx="5" fill="#6C4CF5" />
+                <rect x="196" y="466" width="84" height="8" fill="#6C4CF5" />
+                <path d="M234 457 L242 463 L234 469Z" fill="#fff" />
+                <rect
+                  x="202"
+                  y="482"
+                  width="44"
+                  height="5"
+                  rx="2.5"
+                  fill="#14132B"
+                  opacity=".7"
+                />
+                <rect x="202" y="492" width="60" height="4" rx="2" fill="#C9C7E0" />
+              </g>
+              <ellipse cx="196" cy="490" rx="11" ry="9" fill="#B8754B" />
+              <ellipse cx="282" cy="476" rx="11" ry="9" fill="#B8754B" />
+              <rect
+                x="62"
+                y="506"
+                width="70"
+                height="40"
+                rx="4"
+                fill="#fff"
+                transform="rotate(4 97 526)"
+              />
+              <path
+                d="M70 518 h52 M70 528 h40 M70 538 h48"
+                stroke="#C9C7E0"
+                strokeWidth="3"
+                strokeLinecap="round"
+                transform="rotate(4 97 526)"
+              />
+              <path
+                d="M140 514 L176 532"
+                stroke="#FF5A4E"
+                strokeWidth="7"
+                strokeLinecap="round"
+              />
+
+              {/* sparkles */}
+              <path
+                d="M300 286 l3 8 l8 3 l-8 3 l-3 8 l-3 -8 l-8 -3 l8 -3z"
+                fill="#fff"
+              />
+              <path
+                d="M60 268 l2 6 l6 2 l-6 2 l-2 6 l-2 -6 l-6 -2 l6 -2z"
+                fill="#FFE58A"
+              />
+            </g>
+          </svg>
+
+          <span className="absolute left-2.5 top-[22px] flex items-center gap-2 whitespace-nowrap rounded-full border-2 border-[#14132B] bg-white px-3.5 py-2.5 text-sm font-bold text-[#14132B] shadow-[0_5px_0_#14132B] sm:-left-3.5">
+            <i className="h-2.5 w-2.5 rounded-full bg-[#FF5A4E]" />
+            Online class · Mon 8:00 AM
+          </span>
+          <span className="absolute bottom-7 right-2.5 flex items-center gap-2 whitespace-nowrap rounded-full border-2 border-[#14132B] bg-white px-3.5 py-2.5 text-sm font-bold text-[#14132B] shadow-[0_5px_0_#14132B] sm:-right-3.5">
+            <b className="text-[20px] font-extrabold text-[#00806D]">83%</b> practice score
+          </span>
+        </div>
+      </section>
+
+      {/* Online Admission & Fees Payment Gate */}
+      <section className="bg-[#F3F1FB]" id="admission-fees" aria-label="Admission and fees">
+        <div className="mx-auto grid max-w-[1280px] grid-cols-1 gap-6 px-6 py-9 md:grid-cols-2 md:py-11">
+          <Link
+            href={ROUTES.auth.register}
+            className="group grid min-h-[168px] grid-cols-[auto_minmax(0,1fr)] items-center gap-5 rounded-[28px] bg-[#BDEBE1] p-6 text-[#14132B] no-underline shadow-[0_8px_0_#8CCFC1] transition duration-150 hover:-translate-y-1 hover:shadow-[0_12px_0_#8CCFC1] active:translate-y-1 xl:grid-cols-[auto_minmax(0,1fr)_auto]"
+          >
+            <span className="grid h-[68px] w-[68px] place-items-center rounded-[20px] bg-white text-[#00695A] sm:h-[88px] sm:w-[88px] sm:rounded-[24px]">
+              <CheckSquare className="h-9 w-9 sm:h-11 sm:w-11" aria-hidden />
+            </span>
+            <span className="min-w-0">
+              <h2 className="text-[26px] font-extrabold leading-[1.05] text-[#14132B] sm:text-[30px]">
+                Online Admission
+              </h2>
+              <p className="mt-2 text-base font-semibold leading-snug text-[#14132B] sm:text-[17px]">
+                Fill in one form and get your student ID.
+              </p>
+            </span>
+            <span className="col-span-full inline-flex min-h-[54px] items-center justify-center gap-2.5 whitespace-nowrap rounded-full bg-[#00695A] px-6 text-[17px] font-bold text-white xl:col-span-1">
+              Apply Now
+              <ArrowRight
+                className="h-5 w-5 transition-transform group-hover:translate-x-1"
+                aria-hidden
+              />
+            </span>
+          </Link>
+
+          <Link
+            href={ROUTES.student.payments}
+            className="group grid min-h-[168px] grid-cols-[auto_minmax(0,1fr)] items-center gap-5 rounded-[28px] bg-[#D6CDFF] p-6 text-[#14132B] no-underline shadow-[0_8px_0_#AFA0F2] transition duration-150 hover:-translate-y-1 hover:shadow-[0_12px_0_#AFA0F2] active:translate-y-1 xl:grid-cols-[auto_minmax(0,1fr)_auto]"
+          >
+            <span className="grid h-[68px] w-[68px] place-items-center rounded-[20px] bg-white text-[#4B2FCF] sm:h-[88px] sm:w-[88px] sm:rounded-[24px]">
+              <Wallet className="h-9 w-9 sm:h-11 sm:w-11" aria-hidden />
+            </span>
+            <span className="min-w-0">
+              <h2 className="text-[26px] font-extrabold leading-[1.05] text-[#14132B] sm:text-[30px]">
+                Fees Payment
+              </h2>
+              <p className="mt-2 text-base font-semibold leading-snug text-[#14132B] sm:text-[17px]">
+                Pay online or in cash. For students and guardians.
+              </p>
+            </span>
+            <span className="col-span-full inline-flex min-h-[54px] items-center justify-center gap-2.5 whitespace-nowrap rounded-full bg-[#4B2FCF] px-6 text-[17px] font-bold text-white xl:col-span-1">
+              Pay Fees
+              <ArrowRight
+                className="h-5 w-5 transition-transform group-hover:translate-x-1"
+                aria-hidden
+              />
+            </span>
+          </Link>
+        </div>
+      </section>
+    </div>
   );
 }
