@@ -5,7 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
 import { ROUTES } from "@/constants";
-import { siteConfig } from "@/config";
+import { Logo } from "@/components/shared";
 import { PublicAuthActions } from "@/components/layouts/public-auth-actions";
 import { SubjectsMegaMenu, SubjectsMobileMenu } from "@/components/layouts/subjects-mega-menu";
 import { cn } from "@/utils";
@@ -56,22 +56,10 @@ function PublicHeaderInner() {
   return (
     <header className="sticky top-0 z-50 w-full border-b border-[#ECEAF5] bg-white">
       <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-4 px-6 py-4">
-        {/* Left: Campus LMS 2x2 geometric mark + brand name */}
-        <Link
-          href={ROUTES.home}
-          aria-label={`${siteConfig.name} home`}
-          className="flex shrink-0 items-center gap-2.5 text-[#14132B] no-underline hover:text-[#14132B]"
-        >
-          <span className="grid grid-cols-2 gap-[3px]" aria-hidden="true">
-            <i className="h-3.5 w-3.5 rounded-[4px] bg-[#FF5A4E]" />
-            <i className="h-3.5 w-3.5 rounded-full bg-[#6C4CF5]" />
-            <i className="h-3.5 w-3.5 rounded-full bg-[#00A88F]" />
-            <i className="h-3.5 w-3.5 rounded-[4px] bg-[#FFB020]" />
-          </span>
-          <b className="text-[22px] font-extrabold tracking-[-0.02em] text-[#14132B] sm:text-[24px]">
-            {siteConfig.name}
-          </b>
-        </Link>
+        {/* Left: Brand Logo */}
+        <div className="flex h-full shrink-0 items-center">
+          <Logo className="shrink-0 bg-transparent" />
+        </div>
 
         {/* Center: Navigation Links with Subjects MegaMenu */}
         <nav aria-label="Main navigation" className="hidden items-center gap-6 font-semibold lg:flex">
