@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Eye, EyeOff, FileText, ImageIcon, Pencil, Plus, RefreshCw, Trash2, Upload, Video, X } from "lucide-react";
+import { Eye, EyeOff, FileText, FolderPlus, ImageIcon, Pencil, Plus, RefreshCw, Trash2, Upload, Video, X } from "lucide-react";
+import { SelectExistingKeyConceptsModal } from "@/components/admin/courses/course-resource-picker-modals";
 import { AdminIconAction } from "@/components/admin/shared/admin-icon-action";
 import { AdminAddUserButton } from "@/components/admin/shared/admin-add-user-modal";
 import { AdminModal } from "@/components/admin/shared/admin-modal";
@@ -112,6 +113,8 @@ export function AdminKeyConceptsPage({
   );
 
   const [modalOpen, setModalOpen] = useState(false);
+  const [selectExistingOpen, setSelectExistingOpen] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -379,6 +382,18 @@ export function AdminKeyConceptsPage({
                 onClick={() => void refetch()}
                 className={isFetching ? "animate-spin" : undefined}
               />
+              {courseId && linkedPrograms && linkedPrograms.length > 0 ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={!effectiveProgramId}
+                  onClick={() => setSelectExistingOpen(true)}
+                >
+                  <FolderPlus className="h-4 w-4" />
+                  Select & Add Existing
+                </Button>
+              ) : null}
               <Button
                 type="button"
                 size="sm"
@@ -390,6 +405,12 @@ export function AdminKeyConceptsPage({
               </Button>
             </div>
           </div>
+
+          {notice ? (
+            <div className="mb-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-800">
+              {notice}
+            </div>
+          ) : null}
 
           {useLinkedOnly ? (
             <label className="block max-w-md space-y-1.5">
@@ -949,6 +970,18 @@ export function AdminKeyConceptsPage({
           </label>
         </div>
       </AdminModal>
+
+      {courseId && linkedPrograms ? (
+        <SelectExistingKeyConceptsModal
+          open={selectExistingOpen}
+          onClose={() => setSelectExistingOpen(false)}
+          courseId={courseId}
+          linkedPrograms={linkedPrograms}
+          initialProgramId={effectiveProgramId}
+          existingTitles={new Set(lessons.map((l) => l.title.trim().toLowerCase()))}
+          onSuccess={(msg) => setNotice(msg)}
+        />
+      ) : null}
     </>
   );
 }

@@ -96,6 +96,18 @@ export const pastPapersService = {
     return response.data;
   },
 
+  async attachToCourse(payload: {
+    courseId: string;
+    programId: string;
+    paperIds: string[];
+  }): Promise<{ added: number; papers: PastPaper[] }> {
+    const response = await apiClient.post<{ added: number; papers: PastPaper[] }>(
+      "/past-papers/admin/attach-to-course",
+      payload
+    );
+    return response.data;
+  },
+
   async updatePaper(id: string, payload: UpdatePastPaperInput): Promise<PastPaper> {
     const response = await apiClient.patch<PastPaper>(
       `/past-papers/admin/papers/${id}`,

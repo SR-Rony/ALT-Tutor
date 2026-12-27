@@ -62,6 +62,15 @@ export function useCreateKeyConceptLesson() {
   });
 }
 
+export function useAttachKeyConceptsToCourse() {
+  const invalidate = useInvalidateKeyConcepts();
+  return useMutation({
+    mutationFn: (payload: { courseId: string; programId: string; lessonIds: string[] }) =>
+      keyConceptsService.attachToCourse(payload),
+    onSuccess: invalidate,
+  });
+}
+
 export function useUpdateKeyConceptLesson() {
   const invalidate = useInvalidateKeyConcepts();
   return useMutation({

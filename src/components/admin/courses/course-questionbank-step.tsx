@@ -103,6 +103,7 @@ export function CourseQuestionbankStep({ courseId }: Props) {
           <PageLoader label="Loading linked subjects..." />
         ) : (
           <AdminQuestionbankPage
+            courseId={courseId}
             linkedPrograms={linkedPrograms}
             embedded
           />

@@ -127,6 +127,7 @@ export {
   useSubmitPracticeExamAttempt,
   useAdminPracticeExams,
   useCreatePracticeExamTemplate,
+  useAttachPracticeExamsToCourse,
   useUpdatePracticeExamTemplate,
   useDeletePracticeExamTemplate,
   useAdminWrittenPracticeSubmissions,
@@ -143,6 +144,7 @@ export {
   useAdminKeyConcepts,
   useTeacherKeyConcepts,
   useCreateKeyConceptLesson,
+  useAttachKeyConceptsToCourse,
   useUpdateKeyConceptLesson,
   useDeleteKeyConceptLesson,
 } from "./use-key-concepts";
@@ -155,6 +157,7 @@ export {
   useAdminPastPapers,
   useTeacherPastPapers,
   useCreatePastPaper,
+  useAttachPastPapersToCourse,
   useUpdatePastPaper,
   useDeletePastPaper,
   useStartPastPaperAttempt,
@@ -208,7 +211,15 @@ export {
   useMyAccess,
   useMyProgramAccess,
 } from "./use-payments";
-export { useCourseProgramLinks, useCourseUsedQuestions, useCourseLearnQuestionbank, useSetCourseProgramLinks } from "./use-course-programs";
+export {
+  useCourseProgramLinks,
+  useCourseUsedQuestions,
+  useCourseLearnQuestionbank,
+  useSetCourseProgramLinks,
+  useCourseQuestionbankItems,
+  useAddCourseQuestionbankItems,
+  useRemoveCourseQuestionbankItem,
+} from "./use-course-programs";
 export { useGradebook, useGradeOverride } from "./use-gradebook";
 export { useAdminSettings, useUpdateAdminSettings } from "./use-admin-settings";
 export {

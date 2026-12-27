@@ -235,4 +235,91 @@ export const adminCoursesService = {
     );
     return response.data ?? { courseId, programs: [] };
   },
+
+  async getQuestionbankItems(courseId: string): Promise<{
+    courseId: string;
+    questionIds: string[];
+    items: Array<{
+      id: string;
+      questionId: string;
+      createdAt: string;
+      question: {
+        id: string;
+        number: number;
+        prompt: string;
+        difficulty: string;
+        paper: string;
+        questionType: string;
+        marks: number;
+        subtopic: {
+          id: string;
+          title: string;
+          topic: {
+            id: string;
+            title: string;
+            number: number;
+            program: {
+              id: string;
+              name: string;
+              subject: { id: string; name: string } | null;
+            };
+          };
+        };
+      };
+    }>;
+  }> {
+    if (env.useMockApi) {
+      await sleep(100);
+      return { courseId, questionIds: [], items: [] };
+    }
+    const response = await apiClient.get<{
+      courseId: string;
+      questionIds: string[];
+      items: Array<{
+        id: string;
+        questionId: string;
+        createdAt: string;
+        question: {
+          id: string;
+          number: number;
+          prompt: string;
+          difficulty: string;
+          paper: string;
+          questionType: string;
+          marks: number;
+          subtopic: {
+            id: string;
+            title: string;
+            topic: {
+              id: string;
+              title: string;
+              number: number;
+              program: {
+                id: string;
+                name: string;
+                subject: { id: string; name: string } | null;
+              };
+            };
+          };
+        };
+      }>;
+    }>(`/courses/${courseId}/questionbank-items`);
+    return response.data ?? { courseId, questionIds: [], items: [] };
+  },
+
+  async addQuestionbankItems(courseId: string, questionIds: string[]) {
+    const response = await apiClient.post<{
+      added: number;
+      courseId: string;
+      questionIds: string[];
+    }>(`/courses/${courseId}/questionbank-items`, { questionIds });
+    return response.data;
+  },
+
+  async removeQuestionbankItem(courseId: string, questionId: string) {
+    const response = await apiClient.delete<{ removed: boolean; questionId: string }>(
+      `/courses/${courseId}/questionbank-items/${encodeURIComponent(questionId)}`
+    );
+    return response.data;
+  },
 };

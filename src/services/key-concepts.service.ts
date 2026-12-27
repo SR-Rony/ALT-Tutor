@@ -54,6 +54,18 @@ export const keyConceptsService = {
     return response.data;
   },
 
+  async attachToCourse(payload: {
+    courseId: string;
+    programId: string;
+    lessonIds: string[];
+  }): Promise<{ added: number; lessons: KeyConceptLesson[] }> {
+    const response = await apiClient.post<{ added: number; lessons: KeyConceptLesson[] }>(
+      "/key-concepts/admin/attach-to-course",
+      payload
+    );
+    return response.data;
+  },
+
   async updateLesson(
     id: string,
     payload: UpdateKeyConceptLessonInput

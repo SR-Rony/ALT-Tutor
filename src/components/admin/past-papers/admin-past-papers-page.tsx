@@ -10,6 +10,7 @@ import {
   EyeOff,
   ExternalLink,
   FileText,
+  FolderPlus,
   Image as ImageIcon,
   MinusCircle,
   Pencil,
@@ -32,6 +33,7 @@ import {
 import { QbQuestionFormModal } from "@/components/admin/questionbank/qb-question-form-modal";
 import { QbPdfImportModal } from "@/components/admin/questionbank/qb-pdf-import-modal";
 import { type CourseLinkedProgram } from "@/components/admin/key-concepts/admin-key-concepts-page";
+import { SelectExistingPastPapersModal } from "@/components/admin/courses/course-resource-picker-modals";
 import { PageHeader, PageLoader } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -318,6 +320,8 @@ export function AdminPastPapersPage({
   );
 
   const [modalOpen, setModalOpen] = useState(false);
+  const [selectExistingOpen, setSelectExistingOpen] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
   const [editMeta, setEditMeta] = useState<{ isPublished: boolean; attemptCount: number }>({
     isPublished: false,
@@ -1035,6 +1039,18 @@ export function AdminPastPapersPage({
                 onClick={() => void refetch()}
                 className={isFetching ? "animate-spin" : undefined}
               />
+              {courseId && linkedPrograms && linkedPrograms.length > 0 ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={!effectiveProgramId}
+                  onClick={() => setSelectExistingOpen(true)}
+                >
+                  <FolderPlus className="h-4 w-4" />
+                  Select & Add Existing
+                </Button>
+              ) : null}
               <Button
                 type="button"
                 size="sm"
@@ -1056,6 +1072,12 @@ export function AdminPastPapersPage({
               </Button>
             </div>
           </div>
+
+          {notice ? (
+            <div className="mb-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-800">
+              {notice}
+            </div>
+          ) : null}
 
           {useLinkedOnly ? (
             <label className="block max-w-md space-y-1.5">
@@ -2438,6 +2460,18 @@ export function AdminPastPapersPage({
             : "?"}
         </p>
       </AdminModal>
+
+      {courseId && linkedPrograms ? (
+        <SelectExistingPastPapersModal
+          open={selectExistingOpen}
+          onClose={() => setSelectExistingOpen(false)}
+          courseId={courseId}
+          linkedPrograms={linkedPrograms}
+          initialProgramId={effectiveProgramId}
+          existingTitles={new Set(papers.map((p) => p.title.trim().toLowerCase()))}
+          onSuccess={(msg) => setNotice(msg)}
+        />
+      ) : null}
     </>
   );
 }

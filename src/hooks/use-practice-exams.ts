@@ -142,6 +142,15 @@ export function useCreatePracticeExamTemplate() {
   });
 }
 
+export function useAttachPracticeExamsToCourse() {
+  const invalidate = useInvalidatePracticeExams();
+  return useMutation({
+    mutationFn: (payload: { courseId: string; programId: string; templateIds: string[] }) =>
+      practiceExamsService.attachToCourse(payload),
+    onSuccess: invalidate,
+  });
+}
+
 export function useUpdatePracticeExamTemplate() {
   const invalidate = useInvalidatePracticeExams();
   return useMutation({

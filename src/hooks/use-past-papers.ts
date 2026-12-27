@@ -96,6 +96,15 @@ export function useCreatePastPaper() {
   });
 }
 
+export function useAttachPastPapersToCourse() {
+  const invalidate = useInvalidatePastPapers();
+  return useMutation({
+    mutationFn: (payload: { courseId: string; programId: string; paperIds: string[] }) =>
+      pastPapersService.attachToCourse(payload),
+    onSuccess: invalidate,
+  });
+}
+
 export function useUpdatePastPaper() {
   const invalidate = useInvalidatePastPapers();
   return useMutation({

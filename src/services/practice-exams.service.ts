@@ -143,6 +143,18 @@ export const practiceExamsService = {
     return response.data;
   },
 
+  async attachToCourse(payload: {
+    courseId: string;
+    programId: string;
+    templateIds: string[];
+  }): Promise<{ added: number; templates: PracticeExamTemplate[] }> {
+    const response = await apiClient.post<{ added: number; templates: PracticeExamTemplate[] }>(
+      "/practice-exams/admin/attach-to-course",
+      payload
+    );
+    return response.data;
+  },
+
   async listWrittenSubmissions(params: {
     programId?: string;
     templateId?: string;

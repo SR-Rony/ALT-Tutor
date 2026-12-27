@@ -13,12 +13,14 @@ import {
   Eye,
   EyeOff,
   FileSpreadsheet,
+  FolderPlus,
   Pencil,
   Plus,
   RefreshCw,
   Trash2,
 } from "lucide-react";
 import type { CourseLinkedProgram } from "@/components/admin/key-concepts/admin-key-concepts-page";
+import { SelectExistingQuestionbankModal } from "@/components/admin/courses/course-resource-picker-modals";
 import { AdminIconAction } from "@/components/admin/shared/admin-icon-action";
 import { AdminAddUserButton } from "@/components/admin/shared/admin-add-user-modal";
 import { AdminModal } from "@/components/admin/shared/admin-modal";
@@ -32,10 +34,12 @@ import { slugify } from "@/lib/slugify";
 import {
   useAdminQuestionbank,
   useAdminSubjectsTree,
+  useCourseQuestionbankItems,
   useCreateQbSubtopic,
   useCreateQbTopic,
   useDeleteQbSubtopic,
   useDeleteQbTopic,
+  useRemoveCourseQuestionbankItem,
   useUpdateQbSubtopic,
   useUpdateQbTopic,
 } from "@/hooks";
@@ -83,9 +87,11 @@ function studySetSerialLabel(topicNumber: number, studySetIndex: number) {
 }
 
 export function AdminQuestionbankPage({
+  courseId,
   embedded = false,
   linkedPrograms,
 }: {
+  courseId?: string;
   embedded?: boolean;
   linkedPrograms?: CourseLinkedProgram[];
 } = {}) {
@@ -183,6 +189,11 @@ export function AdminQuestionbankPage({
   const updateSubtopic = useUpdateQbSubtopic();
   const deleteSubtopic = useDeleteQbSubtopic();
 
+  const [selectExistingOpen, setSelectExistingOpen] = useState(false);
+  const [courseListOpen, setCourseListOpen] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const { data: courseQbData } = useCourseQuestionbankItems(courseId);
+  const removeCourseQbItem = useRemoveCourseQuestionbankItem(courseId ?? "");
   const [modal, setModal] = useState<
     | null
     | { kind: "topic"; editId?: string }
@@ -431,6 +442,18 @@ export function AdminQuestionbankPage({
                 <Download className="h-4 w-4" />
                 Download All Questions
               </Button>
+              {courseId && linkedPrograms && linkedPrograms.length > 0 ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={!effectiveProgramId}
+                  onClick={() => setSelectExistingOpen(true)}
+                >
+                  <FolderPlus className="h-4 w-4" />
+                  Select & Add Existing
+                </Button>
+              ) : null}
               <Button
                 type="button"
                 size="sm"
@@ -447,6 +470,63 @@ export function AdminQuestionbankPage({
               </Button>
             </div>
           </div>
+
+          {notice ? (
+            <div className="mb-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-800">
+              {notice}
+            </div>
+          ) : null}
+
+          {courseId ? (
+            <div className="mb-4 rounded-xl border border-border bg-muted/30 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-sm font-semibold text-foreground">
+                    Selected Course Questions ({courseQbData?.items.length ?? 0})
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Select existing questions above or create new topics & questions below.
+                  </p>
+                </div>
+                {(courseQbData?.items.length ?? 0) > 0 ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setCourseListOpen((prev) => !prev)}
+                  >
+                    {courseListOpen ? "Hide selected" : "View selected"}
+                  </Button>
+                ) : null}
+              </div>
+              {courseListOpen && (courseQbData?.items.length ?? 0) > 0 ? (
+                <div className="mt-3 max-h-56 space-y-1.5 overflow-y-auto border-t border-border/60 pt-2">
+                  {courseQbData?.items.map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-1.5 text-xs"
+                    >
+                      <span className="min-w-0 flex-1 truncate text-foreground">
+                        <span className="font-semibold">
+                          Topic {item.question.subtopic.topic.number} · {richTextToPlain(item.question.subtopic.title)} · Q{item.question.number}:
+                        </span>{" "}
+                        {richTextToPlain(item.question.prompt)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => removeCourseQbItem.mutate(item.questionId)}
+                        disabled={removeCourseQbItem.isPending}
+                        className="shrink-0 rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                        title="Remove from course"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
 
           {!embedded ? (
             <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
@@ -968,6 +1048,18 @@ export function AdminQuestionbankPage({
         subtopic={pricingSubtopic}
         displayTitle={pricingFor?.displayTitle ?? ""}
       />
+
+      {courseId && linkedPrograms ? (
+        <SelectExistingQuestionbankModal
+          open={selectExistingOpen}
+          onClose={() => setSelectExistingOpen(false)}
+          courseId={courseId}
+          linkedPrograms={linkedPrograms}
+          initialProgramId={effectiveProgramId}
+          alreadyInCourseIds={new Set(courseQbData?.questionIds ?? [])}
+          onSuccess={(msg) => setNotice(msg)}
+        />
+      ) : null}
     </>
   );
 }

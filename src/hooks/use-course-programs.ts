@@ -40,3 +40,35 @@ export function useSetCourseProgramLinks(courseId: string) {
     },
   });
 }
+
+export function useCourseQuestionbankItems(courseId?: string) {
+  return useQuery({
+    queryKey: queryKeys.admin.courseQuestionbankItems(courseId ?? ""),
+    queryFn: () => adminCoursesService.getQuestionbankItems(courseId!),
+    enabled: Boolean(courseId),
+  });
+}
+
+export function useAddCourseQuestionbankItems(courseId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (questionIds: string[]) =>
+      adminCoursesService.addQuestionbankItems(courseId, questionIds),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.admin.courseQuestionbankItems(courseId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.admin.courseLearnQuestionbank(courseId) });
+    },
+  });
+}
+
+export function useRemoveCourseQuestionbankItem(courseId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (questionId: string) =>
+      adminCoursesService.removeQuestionbankItem(courseId, questionId),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.admin.courseQuestionbankItems(courseId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.admin.courseLearnQuestionbank(courseId) });
+    },
+  });
+}
