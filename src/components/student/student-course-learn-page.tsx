@@ -519,12 +519,13 @@ function CourseQuestionbankPanel({
         );
       })
       ) : (
-        programLinks.map((link) => (
-          <ProgramMainQuestionbankSection
-            key={link.program.id}
-            programSlug={link.program.slug}
-          />
-        ))
+        <div className="rounded-xl border border-dashed border-border bg-muted/20 px-4 py-10 text-center">
+          <HelpCircle className="mx-auto h-8 w-8 text-muted-foreground/60" aria-hidden />
+          <p className="mt-3 font-semibold text-foreground">No questionbank questions added yet</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Only questions added to this course from the Question Bank will appear here.
+          </p>
+        </div>
       )}
     </div>
   );
@@ -539,17 +540,9 @@ function ProgramKeyConceptsSection({
   programName: string;
   courseId?: string;
 }) {
-  const { data: courseData, isLoading: cLoading, error: cError } = useKeyConceptLessons(programSlug, courseId);
-  const { data: mainData, isLoading: mLoading } = useKeyConceptLessons(programSlug);
-  const isLoading = cLoading || mLoading;
-  const error = cError;
+  const { data: courseData, isLoading, error } = useKeyConceptLessons(programSlug, courseId);
 
-  const lessons = useMemo(() => {
-    const map = new Map<string, NonNullable<typeof mainData>["lessons"][number]>();
-    for (const l of mainData?.lessons ?? []) map.set(l.id, l);
-    for (const l of courseData?.lessons ?? []) map.set(l.id, l);
-    return [...map.values()];
-  }, [mainData?.lessons, courseData?.lessons]);
+  const lessons = useMemo(() => courseData?.lessons ?? [], [courseData?.lessons]);
 
   if (isLoading) {
     return (
@@ -675,22 +668,14 @@ function ProgramPracticeExamsSection({
   programName: string;
   courseId?: string;
 }) {
-  const { data: courseData, isLoading: cLoading, error: cError } = usePracticeExamTemplates(programSlug, courseId);
-  const { data: mainData, isLoading: mLoading } = usePracticeExamTemplates(programSlug);
-  const isLoading = cLoading || mLoading;
-  const error = cError;
+  const { data: courseData, isLoading, error } = usePracticeExamTemplates(programSlug, courseId);
 
   const [categoryFilter, setCategoryFilter] = useState<PracticeExamType>("TOPIC_QUIZ");
   const [formatFilter, setFormatFilter] = useState<PracticeExamMode | "ANY">("ANY");
   const [selectedChapter, setSelectedChapter] = useState<string | null>(null);
   const [selectedTopic, setSelectedTopic] = useState<string | null>(null);
 
-  const templates = useMemo(() => {
-    const map = new Map<string, PracticeExamTemplate>();
-    for (const t of mainData?.templates ?? []) map.set(t.id, t);
-    for (const t of courseData?.templates ?? []) map.set(t.id, t);
-    return [...map.values()];
-  }, [mainData?.templates, courseData?.templates]);
+  const templates = useMemo(() => courseData?.templates ?? [], [courseData?.templates]);
 
   const categoryCounts = useMemo(() => {
     const counts: Record<PracticeExamType, number> = { TOPIC_QUIZ: 0, LADDER: 0, MOCK: 0 };
@@ -895,19 +880,12 @@ function ProgramPastPapersSection({
   programName: string;
   courseId?: string;
 }) {
-  const { data: courseData, isLoading: cLoading, error: cError } = usePastPaperArchive(programSlug, courseId);
-  const { data: mainData, isLoading: mLoading } = usePastPaperArchive(programSlug);
-  const isLoading = cLoading || mLoading;
-  const error = cError;
+  const { data: courseData, isLoading, error } = usePastPaperArchive(programSlug, courseId);
 
-  const papers = useMemo(() => {
-    const cList = courseData?.papers ?? courseData?.years?.flatMap((y) => y.papers) ?? [];
-    const mList = mainData?.papers ?? mainData?.years?.flatMap((y) => y.papers) ?? [];
-    const map = new Map<string, (typeof mList)[number]>();
-    for (const p of mList) map.set(p.id, p);
-    for (const p of cList) map.set(p.id, p);
-    return [...map.values()];
-  }, [courseData, mainData]);
+  const papers = useMemo(
+    () => courseData?.papers ?? courseData?.years?.flatMap((y) => y.papers) ?? [],
+    [courseData]
+  );
 
   if (isLoading) {
     return (
