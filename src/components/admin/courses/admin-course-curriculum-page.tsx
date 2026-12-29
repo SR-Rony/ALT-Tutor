@@ -13,7 +13,6 @@ import {
   XCircle,
 } from "lucide-react";
 import { CourseQuestionbankStep } from "@/components/admin/courses/course-questionbank-step";
-import { CourseCurriculumManager } from "@/components/curriculum/course-curriculum-manager";
 import { AdminAddUserButton } from "@/components/admin/shared/admin-add-user-modal";
 import { PageHeader, PageLoader } from "@/components/shared";
 import { Button } from "@/components/ui/button";
@@ -35,15 +34,10 @@ import type { ApiError, CourseLevel, CourseStatus } from "@/types";
 import { cn } from "@/utils";
 
 type Props = { courseId: string };
-type TabId = "overview" | "curriculum" | "programs" | "publish";
+type TabId = "overview" | "programs" | "publish";
 
 const STEPS: { id: TabId; label: string; hint: string }[] = [
   { id: "overview", label: "Overview", hint: "Basics & description" },
-  {
-    id: "curriculum",
-    label: "Chapters & Lessons",
-    hint: "Course syllabus & videos",
-  },
   {
     id: "programs",
     label: "Course Resources",
@@ -156,18 +150,10 @@ export function AdminCourseCurriculumPage({ courseId }: Props) {
         form.categoryId &&
         form.teacherId
     );
-    const chapterOk = Boolean(
-      readiness?.checks?.find((c) => c.id === "publishedChapter")?.ok
-    );
-    const lessonOk = Boolean(
-      readiness?.checks?.find((c) => c.id === "publishedLesson")?.ok
-    );
-    const curriculumOk = chapterOk && lessonOk;
     const programsOk = programLinks.length > 0;
     const publishOk = Boolean(readiness?.ready) || String(course?.status).toUpperCase() === "PUBLISHED";
     return {
       overview: overviewOk,
-      curriculum: curriculumOk,
       programs: programsOk,
       publish: publishOk,
     } satisfies Record<TabId, boolean>;
@@ -381,7 +367,7 @@ export function AdminCourseCurriculumPage({ courseId }: Props) {
           />
         </div>
 
-        <ol className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <ol className="grid gap-2 sm:grid-cols-3">
           {STEPS.map((step, index) => {
             const active = tab === step.id;
             const done = stepDone[step.id];
@@ -682,10 +668,6 @@ export function AdminCourseCurriculumPage({ courseId }: Props) {
         </div>
       ) : null}
 
-      {tab === "curriculum" ? (
-        <CourseCurriculumManager courseId={courseId} courseTitle={course.title} />
-      ) : null}
-
       {tab === "programs" ? <CourseQuestionbankStep courseId={courseId} /> : null}
 
       {tab === "publish" ? (
@@ -709,14 +691,14 @@ export function AdminCourseCurriculumPage({ courseId }: Props) {
                     )}
                     <span className={check.ok ? "text-foreground" : "text-accent"}>{check.label}</span>
                   </div>
-                  {!check.ok && (check.id === "publishedChapter" || check.id === "publishedLesson") ? (
+                  {!check.ok && check.id === "subjectOrResource" ? (
                     <Button
                       type="button"
                       size="sm"
                       variant="outline"
-                      onClick={() => goToStep("curriculum")}
+                      onClick={() => goToStep("programs")}
                     >
-                      Add chapters & lessons
+                      Link subjects
                     </Button>
                   ) : null}
                 </li>
@@ -771,13 +753,11 @@ export function AdminCourseCurriculumPage({ courseId }: Props) {
           Back
         </Button>
         <p className="text-xs text-muted-foreground sm:text-sm">
-          {tab === "curriculum"
-            ? "Add at least one published chapter and lesson before publishing."
-            : tab === "programs"
-              ? "Link subjects and manage Key Concepts, Practice Exams, and Past Papers here."
-              : tab === "publish"
-                ? "Finish when all readiness checks pass."
-                : "Complete this step, then continue."}
+          {tab === "programs"
+            ? "Link subjects and manage Key Concepts, Question Bank, Past Papers, and Practice Exams here."
+            : tab === "publish"
+              ? "Finish when all readiness checks pass."
+              : "Complete this step, then continue."}
         </p>
         {tab === "publish" ? (
           <Button type="button" size="sm" disabled={busy} onClick={() => void onSave()}>
