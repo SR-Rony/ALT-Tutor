@@ -4,7 +4,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, ChevronDown, FileCheck, Video, Wallet } from "lucide-react";
+import {
+  ArrowRight,
+  ChevronDown,
+  FileCheck,
+  Video,
+  Wallet,
+} from "lucide-react";
 import { ROUTES } from "@/constants";
 import { useCourses, useSubjectsMenu } from "@/hooks";
 import { cn } from "@/utils";
@@ -20,6 +26,41 @@ type SearchHit = {
   href: string;
 };
 
+const HERO_SLIDES = [
+  {
+    src: "/hero-student-lms.jpg",
+    alt: "A smiling student writes notes while studying on a laptop, with Mathematics, Physics and Chemistry books on the desk",
+    topDot: "#FF5A4E",
+    topLabel: "Online class · Mon 8:00 AM",
+    bottomHighlight: "83%",
+    bottomLabel: "practice score",
+  },
+  {
+    src: "/hero-slide-classroom.jpg",
+    alt: "A friendly teacher explains a physics graph on a glass whiteboard to smiling students in a bright classroom",
+    topDot: "#6C4CF5",
+    topLabel: "Classroom batch · Gulshan-2",
+    bottomHighlight: "45+",
+    bottomLabel: "subjects covered",
+  },
+  {
+    src: "/hero-slide-live.jpg",
+    alt: "A smiling student wearing headphones attends a live online class on her laptop and takes notes",
+    topDot: "#00A88F",
+    topLabel: "Live Q&A · Zoom & Meet",
+    bottomHighlight: "100%",
+    bottomLabel: "recorded backup",
+  },
+  {
+    src: "/hero-slide-revision.jpg",
+    alt: "Two students collaborate at a desk with past paper booklets, a scientific calculator, and a tablet",
+    topDot: "#FFB020",
+    topLabel: "Past papers · Timed mocks",
+    bottomHighlight: "24/7",
+    bottomLabel: "question bank",
+  },
+] as const;
+
 export function HomeHero() {
   const router = useRouter();
   const { data: menu = [] } = useSubjectsMenu();
@@ -28,7 +69,10 @@ export function HomeHero() {
   const [scope, setScope] = useState<SearchScope>("subjects");
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
+  const [slideIndex, setSlideIndex] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
   const searchBoxRef = useRef<HTMLFormElement>(null);
+  const touchStartX = useRef<number | null>(null);
 
   const stats = useMemo(() => {
     const curriculaCount = menu.length;
@@ -100,6 +144,40 @@ export function HomeHero() {
     document.addEventListener("mousedown", onPointerDown);
     return () => document.removeEventListener("mousedown", onPointerDown);
   }, []);
+
+  useEffect(() => {
+    if (isPaused) return;
+    if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setSlideIndex((prev) => (prev + 1) % HERO_SLIDES.length);
+    }, 4500);
+    return () => window.clearInterval(timer);
+  }, [isPaused]);
+
+  const activeSlide = HERO_SLIDES[slideIndex];
+  const goToPrevSlide = () =>
+    setSlideIndex((prev) => (prev - 1 + HERO_SLIDES.length) % HERO_SLIDES.length);
+  const goToNextSlide = () => setSlideIndex((prev) => (prev + 1) % HERO_SLIDES.length);
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchStartX.current = e.touches[0]?.clientX ?? null;
+    setIsPaused(true);
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    const startX = touchStartX.current;
+    const endX = e.changedTouches[0]?.clientX;
+    touchStartX.current = null;
+    setIsPaused(false);
+    if (startX === null || endX === undefined) return;
+    const diff = startX - endX;
+    if (Math.abs(diff) > 40) {
+      if (diff > 0) goToNextSlide();
+      else goToPrevSlide();
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -286,24 +364,77 @@ export function HomeHero() {
           </p>
         </div>
 
-        {/* Right Column: Student Photo + Floating Badges */}
-        <div className="relative mx-auto mb-3 block w-full max-w-[340px] flex-[1_1_100%] min-[521px]:max-w-[520px] lg:mx-0 lg:mb-0 lg:flex-[0_1_42%] lg:max-w-[520px] min-[1401px]:flex-[0_1_560px] min-[1401px]:max-w-[560px] min-[2000px]:max-w-[720px]">
-          <Image
-            src="/hero-student-lms.jpg"
-            alt="A smiling student writes notes while studying on a laptop, with Mathematics, Physics and Chemistry books on the desk"
-            width={1400}
-            height={933}
-            priority
-            className="block aspect-[3/2] h-auto w-full rounded-[34px] object-cover"
-          />
+        {/* Right Column: Student Photo Slider + Floating Badges */}
+        <div
+          className="relative mx-auto mb-3 mt-2 block w-full flex-[1_1_100%] min-[521px]:mt-0 min-[521px]:max-w-[520px] lg:mx-0 lg:mb-0 lg:flex-[0_1_42%] lg:max-w-[520px] min-[1401px]:flex-[0_1_560px] min-[1401px]:max-w-[560px] min-[2000px]:max-w-[720px]"
+          onMouseEnter={() => setIsPaused(true)}
+          onMouseLeave={() => setIsPaused(false)}
+          onFocusCapture={() => setIsPaused(true)}
+          onBlurCapture={() => setIsPaused(false)}
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
+          role="region"
+          aria-roledescription="carousel"
+          aria-label="Student learning highlights"
+        >
+          <div className="relative overflow-hidden rounded-[26px] bg-[#F3F1FB] min-[521px]:rounded-[34px]">
+            <div
+              className="flex transition-transform duration-500 ease-out"
+              style={{ transform: `translateX(-${slideIndex * 100}%)` }}
+            >
+              {HERO_SLIDES.map((slide, idx) => (
+                <div key={slide.src} className="w-full shrink-0">
+                  <Image
+                    src={slide.src}
+                    alt={slide.alt}
+                    width={1400}
+                    height={933}
+                    priority={idx === 0}
+                    className="block aspect-[3/2] h-auto w-full object-cover"
+                  />
+                </div>
+              ))}
+            </div>
 
-          <span className="absolute -top-[18px] left-2.5 flex items-center gap-2 whitespace-nowrap rounded-full border-2 border-[#14132B] bg-white px-2.5 py-1.5 text-[13px] font-bold text-[#14132B] shadow-[0_3px_0_#14132B] min-[521px]:-left-3.5 min-[521px]:px-3.5 min-[521px]:py-2.5 min-[521px]:shadow-[0_5px_0_#14132B] max-[360px]:bottom-3 max-[360px]:left-3 max-[360px]:top-auto">
-            <i className="h-2.5 w-2.5 rounded-full bg-[#FF5A4E]" />
-            Online class · Mon 8:00 AM
+            {/* Slide Dots */}
+            <div
+              className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-[#14132B]/15 bg-white/90 px-2.5 py-1.5 backdrop-blur-sm min-[521px]:bottom-3.5 min-[521px]:left-4 min-[521px]:translate-x-0"
+              role="tablist"
+              aria-label="Choose slide"
+            >
+              {HERO_SLIDES.map((slide, idx) => {
+                const isActive = idx === slideIndex;
+                return (
+                  <button
+                    key={slide.src}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    aria-label={`Slide ${idx + 1} of ${HERO_SLIDES.length}`}
+                    onClick={() => setSlideIndex(idx)}
+                    className={cn(
+                      "h-2 cursor-pointer rounded-full transition-all duration-200",
+                      isActive ? "w-5 bg-[#6C4CF5]" : "w-2 bg-[#14132B]/30 hover:bg-[#14132B]/60"
+                    )}
+                  />
+                );
+              })}
+            </div>
+          </div>
+
+          <span className="absolute -top-3.5 left-2.5 z-10 flex items-center gap-2 whitespace-nowrap rounded-full border-2 border-[#14132B] bg-white px-3 py-1.5 text-[12px] font-bold text-[#14132B] shadow-[0_3px_0_#14132B] transition-all duration-200 min-[521px]:-left-3.5 min-[521px]:-top-[18px] min-[521px]:px-3.5 min-[521px]:py-2.5 min-[521px]:text-[13px] min-[521px]:shadow-[0_5px_0_#14132B]">
+            <i
+              className="h-2.5 w-2.5 rounded-full transition-colors duration-200"
+              style={{ backgroundColor: activeSlide.topDot }}
+            />
+            {activeSlide.topLabel}
           </span>
 
-          <span className="absolute -bottom-[18px] right-2.5 flex items-center gap-2 whitespace-nowrap rounded-full border-2 border-[#14132B] bg-white px-2.5 py-1.5 text-[13px] font-bold text-[#14132B] shadow-[0_3px_0_#14132B] min-[521px]:-right-3.5 min-[521px]:px-3.5 min-[521px]:py-2.5 min-[521px]:shadow-[0_5px_0_#14132B] max-[360px]:hidden">
-            <b className="text-[16px] font-bold text-[#00806D]">83%</b> practice score
+          <span className="absolute -bottom-[18px] right-2.5 z-10 hidden items-center gap-2 whitespace-nowrap rounded-full border-2 border-[#14132B] bg-white px-3.5 py-2.5 text-[13px] font-bold text-[#14132B] shadow-[0_5px_0_#14132B] transition-all duration-200 min-[521px]:-right-3.5 min-[521px]:flex">
+            <b className="text-[16px] font-bold text-[#00806D]">
+              {activeSlide.bottomHighlight}
+            </b>{" "}
+            {activeSlide.bottomLabel}
           </span>
         </div>
       </section>
