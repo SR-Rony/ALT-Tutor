@@ -2,142 +2,344 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { ArrowRight } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { ROUTES } from "@/constants";
 import { useCourses } from "@/hooks";
 import { cn } from "@/utils";
 
-const CARD_PALETTES = [
-  { bg: "#FFE9E7", tag: "#D93A2E" },
-  { bg: "#EEEAFE", tag: "#4B2FCF" },
-  { bg: "#DDF5F0", tag: "#00806D" },
-  { bg: "#FFF3D9", tag: "#8A5A00" },
-];
+const ROW_COUNT = 4;
 
-type PlanLength = "1m" | "6m" | "12m";
+function formatLevel(level?: string | null) {
+  if (!level) return "All Levels";
+  return level.charAt(0).toUpperCase() + level.slice(1).toLowerCase();
+}
+
+function formatPrice(price: number | string | null | undefined) {
+  const num = Number(price ?? 0);
+  if (!num || num <= 0) return "Free";
+  return `Tk ${num.toLocaleString()}`;
+}
 
 export function HomeFeaturedCourses() {
   const { data: courses = [], isLoading } = useCourses();
-  const [plan, setPlan] = useState<PlanLength>("1m");
 
-  const visibleCourses = useMemo(() => courses.slice(0, 8), [courses]);
+  const [categoryId, setCategoryId] = useState("");
+  const [level, setLevel] = useState("");
+  const [pricing, setPricing] = useState("");
+  const [courseId, setCourseId] = useState("");
+  const [showAll, setShowAll] = useState(false);
 
-  const formatPlanPrice = (basePrice: number | string | null | undefined) => {
-    const raw = Number(basePrice ?? 0);
-    if (!raw || raw <= 0) return "Free";
-    const mult = plan === "12m" ? 0.9 : plan === "6m" ? 0.95 : 1;
-    return `৳${Math.round(raw * mult).toLocaleString()}`;
+  const categoryOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const c of courses) {
+      if (c.category?.id && c.category?.name) {
+        map.set(c.category.id, c.category.name);
+      }
+    }
+    return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
+  }, [courses]);
+
+  const levelOptions = useMemo(() => {
+    const set = new Set<string>();
+    for (const c of courses) {
+      if (c.level) set.add(String(c.level));
+    }
+    return Array.from(set);
+  }, [courses]);
+
+  const filteredCourses = useMemo(() => {
+    return courses.filter((c) => {
+      if (categoryId && c.category?.id !== categoryId) return false;
+      if (level && String(c.level) !== level) return false;
+      if (pricing === "free" && Number(c.price ?? 0) > 0) return false;
+      if (pricing === "paid" && Number(c.price ?? 0) <= 0) return false;
+      if (courseId && c.id !== courseId) return false;
+      return true;
+    });
+  }, [courses, categoryId, level, pricing, courseId]);
+
+  const hasFilter = Boolean(categoryId || level || pricing || courseId);
+  const oneRowMode = !showAll && !hasFilter;
+  const visibleCourses = useMemo(() => {
+    if (showAll) return filteredCourses;
+    if (oneRowMode) return filteredCourses.slice(0, ROW_COUNT);
+    return filteredCourses.slice(0, 8);
+  }, [filteredCourses, showAll, oneRowMode]);
+
+  const resetFilters = () => {
+    setCategoryId("");
+    setLevel("");
+    setPricing("");
+    setCourseId("");
+    setShowAll(false);
   };
 
   return (
-    <section id="courses" className="mx-auto max-w-[1280px] px-6 pb-12 pt-14">
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="mb-1.5 text-sm font-bold text-[#6C4CF5]">Courses</p>
-          <h2 className="text-[clamp(34px,4vw,52px)] font-extrabold leading-tight tracking-[-0.02em] text-[#14132B]">
-            Choose your course
-          </h2>
+    <section
+      id="courses"
+      className="scroll-mt-[72px] bg-white pb-10 pt-14 lg:scroll-mt-[84px]"
+    >
+      <div className="mx-auto max-w-[1280px] px-4 sm:px-6 2xl:max-w-[1440px] min-[2000px]:max-w-[1680px]">
+        {/* Section Heading */}
+        <div className="mb-6">
+          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+            <p className="m-0 flex items-center gap-2 text-[clamp(24px,4vw,36px)] font-bold leading-[1.1] tracking-[-0.03em] text-[#D93A2E]">
+              <span className="inline-grid h-[0.92em] w-[0.92em] shrink-0" aria-hidden>
+                <svg viewBox="0 0 24 24" fill="currentColor" className="h-full w-full">
+                  <path d="M14.2 1.5 3.8 13.3c-.5.6-.1 1.4.6 1.4h6l-1.3 7.1c-.1.9.9 1.3 1.5.7L20.3 10.7c.5-.6.1-1.4-.6-1.4h-5.6l1.6-7c.2-.9-.9-1.5-1.5-.8z" />
+                </svg>
+              </span>
+              Crash Courses
+            </p>
+            <h2 className="text-[clamp(24px,4vw,36px)] font-bold leading-[1.1] tracking-[-0.03em] text-[#14132B]">
+              Choose your course
+            </h2>
+          </div>
         </div>
 
-        <div
-          role="group"
-          aria-label="Plan length"
-          className="flex rounded-full bg-[#F3F1FB] p-1"
-        >
-          {(
-            [
-              { id: "1m", label: "Standard" },
-              { id: "6m", label: "6 months −5%" },
-              { id: "12m", label: "12 months −10%" },
-            ] as const
-          ).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              aria-pressed={plan === item.id}
-              onClick={() => setPlan(item.id)}
-              className={cn(
-                "min-h-[40px] cursor-pointer rounded-full px-4 text-sm font-bold transition",
-                plan === item.id
-                  ? "bg-[#14132B] text-white"
-                  : "bg-transparent text-[#14132B] hover:text-[#6C4CF5]"
-              )}
+        {/* 4 Pickers */}
+        <div className="grid grid-cols-1 gap-4 min-[521px]:grid-cols-2 min-[1001px]:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.3fr)]">
+          <div>
+            <label
+              htmlFor="cCur"
+              className="mb-2 block text-[14px] font-semibold text-[#4A4866]"
             >
-              {item.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <p className="mb-3 text-sm text-[#4A4866]">
-        {isLoading
-          ? "Loading courses…"
-          : `Showing ${visibleCourses.length} course${visibleCourses.length === 1 ? "" : "s"}`}
-      </p>
-
-      {visibleCourses.length === 0 && !isLoading ? (
-        <div className="rounded-[24px] border-2 border-dashed border-[#ECEAF5] p-8 text-center text-sm text-[#4A4866]">
-          No courses published yet.
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 gap-[18px] sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {visibleCourses.map((course, idx) => {
-            const palette = CARD_PALETTES[idx % CARD_PALETTES.length]!;
-            return (
-              <article
-                key={course.id}
-                className="flex flex-col overflow-hidden rounded-[24px] border-2 border-[#14132B] bg-white transition hover:-translate-y-0.5 hover:shadow-[0_7px_0_#14132B]"
+              Curriculum
+            </label>
+            <div className="relative">
+              <select
+                id="cCur"
+                value={categoryId}
+                onChange={(e) => {
+                  setCategoryId(e.target.value);
+                  setCourseId("");
+                  setShowAll(false);
+                }}
+                className="h-[50px] w-full cursor-pointer appearance-none truncate rounded-[12px] border-2 border-[#14132B] bg-white pl-[18px] pr-[46px] text-[16px] font-medium text-[#14132B] outline-none focus-visible:ring-2 focus-visible:ring-[#6C4CF5] min-[521px]:h-[54px]"
               >
-                <div
-                  style={{ backgroundColor: palette.bg }}
-                  className="min-h-[150px] border-b-2 border-[#14132B] p-5"
-                >
-                  <span
-                    style={{ color: palette.tag }}
-                    className="inline-block rounded-full bg-white px-3 py-1 text-xs font-bold"
-                  >
-                    {course.category?.name ?? "Course"}
+                <option value="">All curricula</option>
+                {categoryOptions.map((cat) => (
+                  <option key={cat.id} value={cat.id}>
+                    {cat.name}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                className="pointer-events-none absolute right-[18px] top-1/2 h-3.5 w-3.5 -translate-y-1/2 stroke-[3] text-[#14132B]"
+                aria-hidden
+              />
+            </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor="cLvl"
+              className="mb-2 block text-[14px] font-semibold text-[#4A4866]"
+            >
+              Level
+            </label>
+            <div className="relative">
+              <select
+                id="cLvl"
+                value={level}
+                onChange={(e) => {
+                  setLevel(e.target.value);
+                  setCourseId("");
+                  setShowAll(false);
+                }}
+                className="h-[50px] w-full cursor-pointer appearance-none truncate rounded-[12px] border-2 border-[#14132B] bg-white pl-[18px] pr-[46px] text-[16px] font-medium text-[#14132B] outline-none focus-visible:ring-2 focus-visible:ring-[#6C4CF5] min-[521px]:h-[54px]"
+              >
+                <option value="">All levels</option>
+                {levelOptions.map((lv) => (
+                  <option key={lv} value={lv}>
+                    {formatLevel(lv)}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                className="pointer-events-none absolute right-[18px] top-1/2 h-3.5 w-3.5 -translate-y-1/2 stroke-[3] text-[#14132B]"
+                aria-hidden
+              />
+            </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor="cPrice"
+              className="mb-2 block text-[14px] font-semibold text-[#4A4866]"
+            >
+              Pricing
+            </label>
+            <div className="relative">
+              <select
+                id="cPrice"
+                value={pricing}
+                onChange={(e) => {
+                  setPricing(e.target.value);
+                  setShowAll(false);
+                }}
+                className="h-[50px] w-full cursor-pointer appearance-none truncate rounded-[12px] border-2 border-[#14132B] bg-white pl-[18px] pr-[46px] text-[16px] font-medium text-[#14132B] outline-none focus-visible:ring-2 focus-visible:ring-[#6C4CF5] min-[521px]:h-[54px]"
+              >
+                <option value="">All prices</option>
+                <option value="free">Free</option>
+                <option value="paid">Paid</option>
+              </select>
+              <ChevronDown
+                className="pointer-events-none absolute right-[18px] top-1/2 h-3.5 w-3.5 -translate-y-1/2 stroke-[3] text-[#14132B]"
+                aria-hidden
+              />
+            </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor="cSub"
+              className="mb-2 block text-[14px] font-semibold text-[#4A4866]"
+            >
+              Course
+            </label>
+            <div className="relative">
+              <select
+                id="cSub"
+                value={courseId}
+                onChange={(e) => {
+                  setCourseId(e.target.value);
+                  setShowAll(false);
+                }}
+                className="h-[50px] w-full cursor-pointer appearance-none truncate rounded-[12px] border-2 border-[#14132B] bg-white pl-[18px] pr-[46px] text-[16px] font-medium text-[#14132B] outline-none focus-visible:ring-2 focus-visible:ring-[#6C4CF5] min-[521px]:h-[54px]"
+              >
+                <option value="">All courses</option>
+                {courses.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.title}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                className="pointer-events-none absolute right-[18px] top-1/2 h-3.5 w-3.5 -translate-y-1/2 stroke-[3] text-[#14132B]"
+                aria-hidden
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Count Status */}
+        <p className="mt-4 text-[14px] text-[#4A4866]" role="status">
+          {isLoading
+            ? "Loading crash courses…"
+            : filteredCourses.length > 0
+              ? `${filteredCourses.length} crash course${filteredCourses.length === 1 ? "" : "s"}`
+              : "No crash courses yet"}
+          {hasFilter ? (
+            <>
+              {". "}
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="cursor-pointer font-semibold text-[#D93A2E] underline underline-offset-2 hover:text-[#A8211A]"
+              >
+                Show all crash courses
+              </button>
+            </>
+          ) : null}
+        </p>
+
+        {/* Course Cards Grid */}
+        {isLoading ? (
+          <div className="mt-4 grid grid-cols-1 gap-4 min-[601px]:grid-cols-2 min-[1061px]:grid-cols-4 xl:gap-6">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div
+                key={i}
+                className="h-[290px] animate-pulse rounded-[24px] border-2 border-[#ECEAF5] bg-[#F3F1FB]"
+              />
+            ))}
+          </div>
+        ) : visibleCourses.length > 0 ? (
+          <div
+            className={cn(
+              "mt-4 grid gap-4 xl:gap-6",
+              oneRowMode
+                ? "max-[1060px]:-mx-4 max-[1060px]:auto-cols-[min(300px,86vw)] max-[1060px]:grid-flow-col max-[1060px]:snap-x max-[1060px]:snap-proximity max-[1060px]:overflow-x-auto max-[1060px]:px-4 max-[1060px]:pb-3 max-[1060px]:pt-1.5 sm:max-[1060px]:-mx-6 sm:max-[1060px]:px-6 min-[1061px]:grid-cols-4 min-[1061px]:auto-rows-fr"
+                : "grid-cols-1 min-[601px]:grid-cols-2 min-[1061px]:grid-cols-4 min-[1061px]:auto-rows-fr"
+            )}
+          >
+            {visibleCourses.map((course) => (
+              <Link
+                key={course.id}
+                href={ROUTES.courseDetail(course.slug)}
+                className={cn(
+                  "group flex flex-col overflow-hidden rounded-[24px] border-2 border-[#14132B] bg-white text-[#14132B] no-underline transition duration-150 hover:-translate-y-[3px] hover:shadow-[0_5px_0_#14132B]",
+                  oneRowMode && "max-[1060px]:snap-start"
+                )}
+              >
+                {/* Card Header */}
+                <div className="flex min-h-[136px] flex-col items-start gap-1 border-b-2 border-[#14132B] bg-gradient-to-br from-[#DB3C30] to-[#A8211A] px-4 py-3.5 text-white min-[601px]:min-h-[142px] xl:px-5 min-[1600px]:min-h-[147px]">
+                  <span className="mb-[3px] rounded-full bg-white px-2.5 py-0.5 text-[13px] font-bold text-[#14132B]">
+                    Crash course
                   </span>
-                  <h3 className="mt-4 text-[24px] font-extrabold leading-[1.1] text-[#14132B]">
+                  <span className="text-[13px] font-semibold leading-[1.4] text-white/95">
+                    {course.category?.name ?? "General"} · {formatLevel(course.level)}
+                  </span>
+                  <h3 className="m-0 overflow-wrap-anywhere text-[20px] font-bold leading-[1.25] tracking-[-0.02em] text-white min-[1061px]:max-[1200px]:text-[18px] min-[1600px]:text-[22px]">
                     {course.title}
                   </h3>
                 </div>
 
-                <div className="flex flex-1 flex-col justify-between gap-4 p-5">
-                  <ul className="grid grid-cols-2 gap-1.5 text-sm text-[#4A4866]">
-                    <li>Key Concepts</li>
-                    <li>Question Bank</li>
-                    <li>Past Papers</li>
-                    <li>Practice Exams</li>
+                {/* Card Body */}
+                <div className="flex flex-1 flex-col gap-2.5 px-4 pb-3.5 pt-3 xl:px-5 xl:pb-4 xl:pt-3.5">
+                  <ul className="m-0 grid list-none grid-cols-2 justify-between gap-x-2 gap-y-1.5 p-0 text-[13px] text-[#4A4866] xl:text-[14px]">
+                    <li>✓ Key concepts</li>
+                    <li>✓ Past papers</li>
+                    <li>✓ Practice exams</li>
+                    <li>✓ Video lessons</li>
                   </ul>
 
-                  <div className="flex items-center justify-between gap-3 border-t border-[#ECEAF5] pt-3">
-                    <span className="text-[28px] font-extrabold leading-none text-[#14132B]">
-                      {formatPlanPrice(course.price)}
+                  <div className="mt-auto flex flex-wrap items-end justify-between gap-2.5 border-t border-[#ECEAF5] pt-2.5">
+                    <div>
+                      {course.regularPrice && Number(course.regularPrice) > Number(course.price) ? (
+                        <small className="block text-[13px] text-[#4A4866] line-through">
+                          Tk {Number(course.regularPrice).toLocaleString()}
+                        </small>
+                      ) : null}
+                      <div className="text-[22px] font-bold leading-[1.2] tracking-[-0.02em] text-[#14132B] tabular-nums">
+                        {formatPrice(course.price)}
+                      </div>
+                    </div>
+                    <span className="inline-flex items-center justify-center rounded-full bg-[#14132B] px-[18px] py-[9px] text-[15px] font-semibold leading-none text-white transition-colors group-hover:bg-[#2a2850]">
+                      Enrol
                     </span>
-                    <Link
-                      href={ROUTES.courseDetail(course.slug)}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-[#14132B] px-4 py-2.5 text-sm font-bold text-white no-underline transition hover:bg-[#2a2850]"
-                    >
-                      View
-                      <ArrowRight className="h-4 w-4" aria-hidden />
-                    </Link>
                   </div>
                 </div>
-              </article>
-            );
-          })}
-        </div>
-      )}
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <div className="mt-4 rounded-[24px] border-2 border-dashed border-[#D5D2E6] bg-[#F3F1FB]/50 p-8 text-center">
+            <p className="text-[16px] font-semibold text-[#4A4866]">
+              No crash courses matched your selected filters.
+            </p>
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="mt-3 inline-flex cursor-pointer items-center justify-center rounded-full border-2 border-[#14132B] bg-white px-5 py-2 text-[14px] font-semibold text-[#14132B] hover:bg-[#F3F1FB]"
+            >
+              Reset filters
+            </button>
+          </div>
+        )}
 
-      <div className="mt-7 flex justify-center">
-        <Link
-          href={ROUTES.courses}
-          className="inline-flex min-h-[44px] items-center gap-2 rounded-full border-2 border-[#14132B] bg-white px-6 text-sm font-bold text-[#14132B] no-underline transition hover:bg-[#F3F1FB]"
-        >
-          Browse all courses
-          <ArrowRight className="h-4 w-4" aria-hidden />
-        </Link>
+        {/* Show All / Browse All */}
+        {!showAll && filteredCourses.length > visibleCourses.length ? (
+          <div className="mt-5 text-center">
+            <button
+              type="button"
+              onClick={() => setShowAll(true)}
+              className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full border-2 border-[#14132B] bg-white px-6 text-[15px] font-semibold text-[#14132B] transition-colors hover:bg-[#F3F1FB]"
+            >
+              Show all {filteredCourses.length} crash courses
+            </button>
+          </div>
+        ) : null}
       </div>
     </section>
   );
