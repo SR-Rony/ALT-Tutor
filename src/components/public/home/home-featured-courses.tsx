@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { ROUTES } from "@/constants";
-import { useCourses } from "@/hooks";
+import { useCourses, useSubjectsMenu } from "@/hooks";
 import { cn } from "@/utils";
+import { baseOf, classesOf } from "./course-filter-utils";
 
 const ROW_COUNT = 4;
 
@@ -22,43 +23,110 @@ function formatPrice(price: number | string | null | undefined) {
 
 export function HomeFeaturedCourses() {
   const { data: courses = [], isLoading } = useCourses();
+  const { data: menu = [] } = useSubjectsMenu();
 
-  const [categoryId, setCategoryId] = useState("");
-  const [level, setLevel] = useState("");
-  const [pricing, setPricing] = useState("");
-  const [courseId, setCourseId] = useState("");
+  const [cur, setCur] = useState("");
+  const [lvl, setLvl] = useState("");
+  const [cls, setCls] = useState("");
+  const [sub, setSub] = useState("");
   const [showAll, setShowAll] = useState(false);
 
-  const categoryOptions = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const c of courses) {
-      if (c.category?.id && c.category?.name) {
-        map.set(c.category.id, c.category.name);
+  const normalizedCourses = useMemo(() => {
+    const syllabusBySubjectSlug = new Map<string, { curName: string; syllabus: string }>();
+    for (const cat of menu) {
+      for (const s of cat.subjects) {
+        for (const p of s.programs) {
+          syllabusBySubjectSlug.set(p.name.toLowerCase(), {
+            curName: cat.name,
+            syllabus: s.name,
+          });
+        }
       }
     }
-    return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
-  }, [courses]);
 
-  const levelOptions = useMemo(() => {
-    const set = new Set<string>();
-    for (const c of courses) {
-      if (c.level) set.add(String(c.level));
-    }
-    return Array.from(set);
-  }, [courses]);
+    return courses.map((course) => {
+      const cleanTitle = course.title.replace(/\s*Crash Course\s*$/i, "").trim();
+      const matched = syllabusBySubjectSlug.get(cleanTitle.toLowerCase());
+      const curName = course.category?.name ?? matched?.curName ?? "General";
+      const syllabus = matched?.syllabus ?? formatLevel(course.level);
+      const classes = classesOf(syllabus);
+      const subjectBase = baseOf(cleanTitle);
 
-  const filteredCourses = useMemo(() => {
-    return courses.filter((c) => {
-      if (categoryId && c.category?.id !== categoryId) return false;
-      if (level && String(c.level) !== level) return false;
-      if (pricing === "free" && Number(c.price ?? 0) > 0) return false;
-      if (pricing === "paid" && Number(c.price ?? 0) <= 0) return false;
-      if (courseId && c.id !== courseId) return false;
-      return true;
+      return {
+        course,
+        curName,
+        syllabus,
+        classes,
+        subjectBase,
+        cleanTitle,
+      };
     });
-  }, [courses, categoryId, level, pricing, courseId]);
+  }, [courses, menu]);
 
-  const hasFilter = Boolean(categoryId || level || pricing || courseId);
+  // Cascading dropdown options: Curriculum -> Syllabus -> Class -> Subject
+  const {
+    curOptions,
+    lvlOptions,
+    clsOptions,
+    subOptions,
+    filteredCourses,
+    effectiveCur,
+    effectiveLvl,
+    effectiveCls,
+    effectiveSub,
+  } = useMemo(() => {
+    let left = normalizedCourses;
+
+    const curSet = new Set<string>();
+    for (const item of left) curSet.add(item.curName);
+    const curOpts = Array.from(curSet).map((v) => ({ value: v, label: v }));
+    const eCur = curOpts.some((o) => o.value === cur) ? cur : "";
+    if (eCur) left = left.filter((item) => item.curName === eCur);
+
+    const lvlSet = new Set<string>();
+    for (const item of left) lvlSet.add(item.syllabus);
+    const lvlOpts = Array.from(lvlSet).map((v) => ({ value: v, label: v }));
+    const eLvl = lvlOpts.some((o) => o.value === lvl) ? lvl : "";
+    if (eLvl) left = left.filter((item) => item.syllabus === eLvl);
+
+    const clsSet = new Set<string>();
+    for (const item of left) {
+      for (const c of item.classes) clsSet.add(c);
+    }
+    const clsOpts = Array.from(clsSet)
+      .sort((a, b) => Number(a.slice(6)) - Number(b.slice(6)))
+      .map((v) => ({ value: v, label: v }));
+    const eCls = clsOpts.some((o) => o.value === cls) ? cls : "";
+    if (eCls) left = left.filter((item) => item.classes.includes(eCls));
+
+    const baseSet = new Set<string>();
+    for (const item of left) baseSet.add(item.subjectBase);
+    const subOpts = Array.from(baseSet).map((base) => {
+      const fullNames = new Set(
+        left.filter((item) => item.subjectBase === base).map((item) => item.cleanTitle)
+      );
+      return {
+        value: base,
+        label: fullNames.size === 1 ? Array.from(fullNames)[0]! : base,
+      };
+    });
+    const eSub = subOpts.some((o) => o.value === sub) ? sub : "";
+    if (eSub) left = left.filter((item) => item.subjectBase === eSub);
+
+    return {
+      curOptions: curOpts,
+      lvlOptions: lvlOpts,
+      clsOptions: clsOpts,
+      subOptions: subOpts,
+      filteredCourses: left,
+      effectiveCur: eCur,
+      effectiveLvl: eLvl,
+      effectiveCls: eCls,
+      effectiveSub: eSub,
+    };
+  }, [normalizedCourses, cur, lvl, cls, sub]);
+
+  const hasFilter = Boolean(effectiveCur || effectiveLvl || effectiveCls || effectiveSub);
   const oneRowMode = !showAll && !hasFilter;
   const visibleCourses = useMemo(() => {
     if (showAll) return filteredCourses;
@@ -66,11 +134,17 @@ export function HomeFeaturedCourses() {
     return filteredCourses.slice(0, 8);
   }, [filteredCourses, showAll, oneRowMode]);
 
+  const scopeParts = useMemo(() => {
+    return [effectiveCur, effectiveLvl, effectiveCls, effectiveSub]
+      .filter(Boolean)
+      .join(" · ");
+  }, [effectiveCur, effectiveLvl, effectiveCls, effectiveSub]);
+
   const resetFilters = () => {
-    setCategoryId("");
-    setLevel("");
-    setPricing("");
-    setCourseId("");
+    setCur("");
+    setLvl("");
+    setCls("");
+    setSub("");
     setShowAll(false);
   };
 
@@ -97,7 +171,7 @@ export function HomeFeaturedCourses() {
           </div>
         </div>
 
-        {/* 4 Pickers */}
+        {/* 4 Pickers: Curriculum, Syllabus, Class, Subject */}
         <div className="grid grid-cols-1 gap-4 min-[521px]:grid-cols-2 min-[1001px]:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.3fr)]">
           <div>
             <label
@@ -109,18 +183,17 @@ export function HomeFeaturedCourses() {
             <div className="relative">
               <select
                 id="cCur"
-                value={categoryId}
+                value={effectiveCur}
                 onChange={(e) => {
-                  setCategoryId(e.target.value);
-                  setCourseId("");
+                  setCur(e.target.value);
                   setShowAll(false);
                 }}
                 className="h-[50px] w-full cursor-pointer appearance-none truncate rounded-[12px] border-2 border-[#14132B] bg-white pl-[18px] pr-[46px] text-[16px] font-medium text-[#14132B] outline-none focus-visible:ring-2 focus-visible:ring-[#6C4CF5] min-[521px]:h-[54px]"
               >
                 <option value="">All curricula</option>
-                {categoryOptions.map((cat) => (
-                  <option key={cat.id} value={cat.id}>
-                    {cat.name}
+                {curOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
                   </option>
                 ))}
               </select>
@@ -136,23 +209,22 @@ export function HomeFeaturedCourses() {
               htmlFor="cLvl"
               className="mb-2 block text-[14px] font-semibold text-[#4A4866]"
             >
-              Level
+              Syllabus
             </label>
             <div className="relative">
               <select
                 id="cLvl"
-                value={level}
+                value={effectiveLvl}
                 onChange={(e) => {
-                  setLevel(e.target.value);
-                  setCourseId("");
+                  setLvl(e.target.value);
                   setShowAll(false);
                 }}
                 className="h-[50px] w-full cursor-pointer appearance-none truncate rounded-[12px] border-2 border-[#14132B] bg-white pl-[18px] pr-[46px] text-[16px] font-medium text-[#14132B] outline-none focus-visible:ring-2 focus-visible:ring-[#6C4CF5] min-[521px]:h-[54px]"
               >
-                <option value="">All levels</option>
-                {levelOptions.map((lv) => (
-                  <option key={lv} value={lv}>
-                    {formatLevel(lv)}
+                <option value="">All syllabuses</option>
+                {lvlOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
                   </option>
                 ))}
               </select>
@@ -165,24 +237,27 @@ export function HomeFeaturedCourses() {
 
           <div>
             <label
-              htmlFor="cPrice"
+              htmlFor="cCls"
               className="mb-2 block text-[14px] font-semibold text-[#4A4866]"
             >
-              Pricing
+              Class
             </label>
             <div className="relative">
               <select
-                id="cPrice"
-                value={pricing}
+                id="cCls"
+                value={effectiveCls}
                 onChange={(e) => {
-                  setPricing(e.target.value);
+                  setCls(e.target.value);
                   setShowAll(false);
                 }}
                 className="h-[50px] w-full cursor-pointer appearance-none truncate rounded-[12px] border-2 border-[#14132B] bg-white pl-[18px] pr-[46px] text-[16px] font-medium text-[#14132B] outline-none focus-visible:ring-2 focus-visible:ring-[#6C4CF5] min-[521px]:h-[54px]"
               >
-                <option value="">All prices</option>
-                <option value="free">Free</option>
-                <option value="paid">Paid</option>
+                <option value="">All classes</option>
+                {clsOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
               </select>
               <ChevronDown
                 className="pointer-events-none absolute right-[18px] top-1/2 h-3.5 w-3.5 -translate-y-1/2 stroke-[3] text-[#14132B]"
@@ -196,22 +271,22 @@ export function HomeFeaturedCourses() {
               htmlFor="cSub"
               className="mb-2 block text-[14px] font-semibold text-[#4A4866]"
             >
-              Course
+              Subject
             </label>
             <div className="relative">
               <select
                 id="cSub"
-                value={courseId}
+                value={effectiveSub}
                 onChange={(e) => {
-                  setCourseId(e.target.value);
+                  setSub(e.target.value);
                   setShowAll(false);
                 }}
                 className="h-[50px] w-full cursor-pointer appearance-none truncate rounded-[12px] border-2 border-[#14132B] bg-white pl-[18px] pr-[46px] text-[16px] font-medium text-[#14132B] outline-none focus-visible:ring-2 focus-visible:ring-[#6C4CF5] min-[521px]:h-[54px]"
               >
-                <option value="">All courses</option>
-                {courses.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.title}
+                <option value="">All subjects</option>
+                {subOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
                   </option>
                 ))}
               </select>
@@ -225,11 +300,31 @@ export function HomeFeaturedCourses() {
 
         {/* Count Status */}
         <p className="mt-4 text-[14px] text-[#4A4866]" role="status">
-          {isLoading
-            ? "Loading crash courses…"
-            : filteredCourses.length > 0
-              ? `${filteredCourses.length} crash course${filteredCourses.length === 1 ? "" : "s"}`
-              : "No crash courses yet"}
+          {isLoading ? (
+            "Loading crash courses…"
+          ) : filteredCourses.length > 0 ? (
+            <>
+              {filteredCourses.length} crash course
+              {filteredCourses.length === 1 ? "" : "s"}
+              {scopeParts ? (
+                <>
+                  {" "}
+                  in <b className="font-bold text-[#14132B]">{scopeParts}</b>
+                </>
+              ) : null}
+            </>
+          ) : (
+            <>
+              No crash courses
+              {scopeParts ? (
+                <>
+                  {" "}
+                  in <b className="font-bold text-[#14132B]">{scopeParts}</b>
+                </>
+              ) : null}{" "}
+              yet
+            </>
+          )}
           {hasFilter ? (
             <>
               {". "}
@@ -263,7 +358,7 @@ export function HomeFeaturedCourses() {
                 : "grid-cols-1 min-[601px]:grid-cols-2 min-[1061px]:grid-cols-4 min-[1061px]:auto-rows-fr"
             )}
           >
-            {visibleCourses.map((course) => (
+            {visibleCourses.map(({ course, curName, syllabus }) => (
               <Link
                 key={course.id}
                 href={ROUTES.courseDetail(course.slug)}
@@ -278,7 +373,7 @@ export function HomeFeaturedCourses() {
                     Crash course
                   </span>
                   <span className="text-[13px] font-semibold leading-[1.4] text-white/95">
-                    {course.category?.name ?? "General"} · {formatLevel(course.level)}
+                    {curName} · {syllabus}
                   </span>
                   <h3 className="m-0 overflow-wrap-anywhere text-[20px] font-bold leading-[1.25] tracking-[-0.02em] text-white min-[1061px]:max-[1200px]:text-[18px] min-[1600px]:text-[22px]">
                     {course.title}
@@ -291,7 +386,6 @@ export function HomeFeaturedCourses() {
                     <li>✓ Key concepts</li>
                     <li>✓ Past papers</li>
                     <li>✓ Practice exams</li>
-                    <li>✓ Video lessons</li>
                   </ul>
 
                   <div className="mt-auto flex flex-wrap items-end justify-between gap-2.5 border-t border-[#ECEAF5] pt-2.5">
@@ -328,7 +422,7 @@ export function HomeFeaturedCourses() {
           </div>
         )}
 
-        {/* Show All / Browse All */}
+        {/* Show All */}
         {!showAll && filteredCourses.length > visibleCourses.length ? (
           <div className="mt-5 text-center">
             <button

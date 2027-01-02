@@ -6,56 +6,51 @@ import { ChevronDown } from "lucide-react";
 import { ROUTES } from "@/constants";
 import { useSubjectsMenu } from "@/hooks";
 import { cn } from "@/utils";
+import { baseOf, classesOf } from "./course-filter-utils";
 
 type FlatProgram = {
   id: string;
   catId: string;
   catName: string;
   subId: string;
-  subName: string;
+  syllabus: string;
+  classes: string[];
   progName: string;
+  baseSubject: string;
   progSlug: string;
   href: string;
-  resourceTypes: Set<string>;
+  resourceCount: number;
 };
 
 const ROW_COUNT = 4;
 
-const RESOURCE_FILTER_OPTIONS = [
-  { value: "", label: "All resources" },
-  { value: "KEY_CONCEPTS", label: "Key concepts" },
-  { value: "QUESTIONBANK", label: "Question bank" },
-  { value: "PAST_PAPERS", label: "Past papers" },
-  { value: "PRACTICE_EXAMS", label: "Practice exams" },
-] as const;
-
 export function HomeExploreSubjects() {
   const { data: menu = [], isLoading } = useSubjectsMenu();
 
-  const [catId, setCatId] = useState("");
-  const [subId, setSubId] = useState("");
-  const [progId, setProgId] = useState("");
-  const [resourceFilter, setResourceFilter] = useState("");
+  const [cur, setCur] = useState("");
+  const [lvl, setLvl] = useState("");
+  const [cls, setCls] = useState("");
+  const [sub, setSub] = useState("");
   const [showAll, setShowAll] = useState(false);
 
   const allPrograms = useMemo<FlatProgram[]>(() => {
     const list: FlatProgram[] = [];
     for (const cat of menu) {
-      for (const sub of cat.subjects) {
-        for (const prog of sub.programs) {
-          const types = new Set(
-            (prog.resources ?? []).map((r) => String(r.resourceType).toUpperCase())
-          );
+      for (const s of cat.subjects) {
+        const classes = classesOf(s.name);
+        for (const prog of s.programs) {
           list.push({
             id: prog.id,
             catId: cat.id,
             catName: cat.name,
-            subId: sub.id,
-            subName: sub.name,
+            subId: s.id,
+            syllabus: s.name,
+            classes,
             progName: prog.name,
+            baseSubject: baseOf(prog.name),
             progSlug: prog.slug,
             href: ROUTES.subjectQuestionbank(prog.slug),
-            resourceTypes: types,
+            resourceCount: prog.resources?.length ?? 4,
           });
         }
       }
@@ -63,30 +58,73 @@ export function HomeExploreSubjects() {
     return list;
   }, [menu]);
 
-  const classOptions = useMemo(() => {
-    const cats = catId ? menu.filter((c) => c.id === catId) : menu;
-    return cats.flatMap((c) => c.subjects);
-  }, [menu, catId]);
+  // Cascading dropdown options matching lms.html's finder()
+  const {
+    curOptions,
+    lvlOptions,
+    clsOptions,
+    subOptions,
+    filteredPrograms,
+    effectiveCur,
+    effectiveLvl,
+    effectiveCls,
+    effectiveSub,
+  } = useMemo(() => {
+    let left = allPrograms;
 
-  const programOptions = useMemo(() => {
-    return allPrograms.filter((p) => {
-      if (catId && p.catId !== catId) return false;
-      if (subId && p.subId !== subId) return false;
-      return true;
+    const curMap = new Map<string, string>();
+    for (const p of left) curMap.set(p.catId, p.catName);
+    const curOpts = Array.from(curMap.entries()).map(([value, label]) => ({
+      value,
+      label,
+    }));
+    const eCur = curOpts.some((o) => o.value === cur) ? cur : "";
+    if (eCur) left = left.filter((p) => p.catId === eCur);
+
+    const lvlSet = new Set<string>();
+    for (const p of left) lvlSet.add(p.syllabus);
+    const lvlOpts = Array.from(lvlSet).map((v) => ({ value: v, label: v }));
+    const eLvl = lvlOpts.some((o) => o.value === lvl) ? lvl : "";
+    if (eLvl) left = left.filter((p) => p.syllabus === eLvl);
+
+    const clsSet = new Set<string>();
+    for (const p of left) {
+      for (const c of p.classes) clsSet.add(c);
+    }
+    const clsOpts = Array.from(clsSet)
+      .sort((a, b) => Number(a.slice(6)) - Number(b.slice(6)))
+      .map((v) => ({ value: v, label: v }));
+    const eCls = clsOpts.some((o) => o.value === cls) ? cls : "";
+    if (eCls) left = left.filter((p) => p.classes.includes(eCls));
+
+    const baseSet = new Set<string>();
+    for (const p of left) baseSet.add(p.baseSubject);
+    const subOpts = Array.from(baseSet).map((base) => {
+      const fullNames = new Set(
+        left.filter((p) => p.baseSubject === base).map((p) => p.progName)
+      );
+      return {
+        value: base,
+        label: fullNames.size === 1 ? Array.from(fullNames)[0]! : base,
+      };
     });
-  }, [allPrograms, catId, subId]);
+    const eSub = subOpts.some((o) => o.value === sub) ? sub : "";
+    if (eSub) left = left.filter((p) => p.baseSubject === eSub);
 
-  const filteredPrograms = useMemo(() => {
-    return allPrograms.filter((p) => {
-      if (catId && p.catId !== catId) return false;
-      if (subId && p.subId !== subId) return false;
-      if (progId && p.id !== progId) return false;
-      if (resourceFilter && !p.resourceTypes.has(resourceFilter)) return false;
-      return true;
-    });
-  }, [allPrograms, catId, subId, progId, resourceFilter]);
+    return {
+      curOptions: curOpts,
+      lvlOptions: lvlOpts,
+      clsOptions: clsOpts,
+      subOptions: subOpts,
+      filteredPrograms: left,
+      effectiveCur: eCur,
+      effectiveLvl: eLvl,
+      effectiveCls: eCls,
+      effectiveSub: eSub,
+    };
+  }, [allPrograms, cur, lvl, cls, sub]);
 
-  const hasFilter = Boolean(catId || subId || progId || resourceFilter);
+  const hasFilter = Boolean(effectiveCur || effectiveLvl || effectiveCls || effectiveSub);
   const oneRowMode = !showAll && !hasFilter;
   const visiblePrograms = useMemo(() => {
     if (showAll) return filteredPrograms;
@@ -94,11 +132,23 @@ export function HomeExploreSubjects() {
     return filteredPrograms.slice(0, 8);
   }, [filteredPrograms, showAll, oneRowMode]);
 
+  const scopeParts = useMemo(() => {
+    const parts: string[] = [];
+    if (effectiveCur) {
+      const cName = curOptions.find((o) => o.value === effectiveCur)?.label;
+      if (cName) parts.push(cName);
+    }
+    if (effectiveLvl) parts.push(effectiveLvl);
+    if (effectiveCls) parts.push(effectiveCls);
+    if (effectiveSub) parts.push(effectiveSub);
+    return parts.join(" · ");
+  }, [effectiveCur, effectiveLvl, effectiveCls, effectiveSub, curOptions]);
+
   const resetFilters = () => {
-    setCatId("");
-    setSubId("");
-    setProgId("");
-    setResourceFilter("");
+    setCur("");
+    setLvl("");
+    setCls("");
+    setSub("");
     setShowAll(false);
   };
 
@@ -128,7 +178,7 @@ export function HomeExploreSubjects() {
           </p>
         </div>
 
-        {/* 4 Pickers */}
+        {/* 4 Pickers: Curriculum, Syllabus, Class, Subject */}
         <div className="grid grid-cols-1 gap-4 min-[521px]:grid-cols-2 min-[1001px]:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.3fr)]">
           <div>
             <label
@@ -140,19 +190,48 @@ export function HomeExploreSubjects() {
             <div className="relative">
               <select
                 id="selCur"
-                value={catId}
+                value={effectiveCur}
                 onChange={(e) => {
-                  setCatId(e.target.value);
-                  setSubId("");
-                  setProgId("");
+                  setCur(e.target.value);
                   setShowAll(false);
                 }}
                 className="h-[50px] w-full cursor-pointer appearance-none truncate rounded-[12px] border-2 border-[#14132B] bg-white pl-[18px] pr-[46px] text-[16px] font-medium text-[#14132B] outline-none focus-visible:ring-2 focus-visible:ring-[#6C4CF5] min-[521px]:h-[54px]"
               >
                 <option value="">All curricula</option>
-                {menu.map((cat) => (
-                  <option key={cat.id} value={cat.id}>
-                    {cat.name}
+                {curOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                className="pointer-events-none absolute right-[18px] top-1/2 h-3.5 w-3.5 -translate-y-1/2 stroke-[3] text-[#14132B]"
+                aria-hidden
+              />
+            </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor="selLvl"
+              className="mb-2 block text-[14px] font-semibold text-[#4A4866]"
+            >
+              Syllabus
+            </label>
+            <div className="relative">
+              <select
+                id="selLvl"
+                value={effectiveLvl}
+                onChange={(e) => {
+                  setLvl(e.target.value);
+                  setShowAll(false);
+                }}
+                className="h-[50px] w-full cursor-pointer appearance-none truncate rounded-[12px] border-2 border-[#14132B] bg-white pl-[18px] pr-[46px] text-[16px] font-medium text-[#14132B] outline-none focus-visible:ring-2 focus-visible:ring-[#6C4CF5] min-[521px]:h-[54px]"
+              >
+                <option value="">All syllabuses</option>
+                {lvlOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
                   </option>
                 ))}
               </select>
@@ -168,23 +247,22 @@ export function HomeExploreSubjects() {
               htmlFor="selCls"
               className="mb-2 block text-[14px] font-semibold text-[#4A4866]"
             >
-              Class / Level
+              Class
             </label>
             <div className="relative">
               <select
                 id="selCls"
-                value={subId}
+                value={effectiveCls}
                 onChange={(e) => {
-                  setSubId(e.target.value);
-                  setProgId("");
+                  setCls(e.target.value);
                   setShowAll(false);
                 }}
                 className="h-[50px] w-full cursor-pointer appearance-none truncate rounded-[12px] border-2 border-[#14132B] bg-white pl-[18px] pr-[46px] text-[16px] font-medium text-[#14132B] outline-none focus-visible:ring-2 focus-visible:ring-[#6C4CF5] min-[521px]:h-[54px]"
               >
                 <option value="">All classes</option>
-                {classOptions.map((sub) => (
-                  <option key={sub.id} value={sub.id}>
-                    {sub.name}
+                {clsOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
                   </option>
                 ))}
               </select>
@@ -205,46 +283,16 @@ export function HomeExploreSubjects() {
             <div className="relative">
               <select
                 id="selSub"
-                value={progId}
+                value={effectiveSub}
                 onChange={(e) => {
-                  setProgId(e.target.value);
+                  setSub(e.target.value);
                   setShowAll(false);
                 }}
                 className="h-[50px] w-full cursor-pointer appearance-none truncate rounded-[12px] border-2 border-[#14132B] bg-white pl-[18px] pr-[46px] text-[16px] font-medium text-[#14132B] outline-none focus-visible:ring-2 focus-visible:ring-[#6C4CF5] min-[521px]:h-[54px]"
               >
                 <option value="">All subjects</option>
-                {programOptions.map((prog) => (
-                  <option key={prog.id} value={prog.id}>
-                    {prog.progName}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown
-                className="pointer-events-none absolute right-[18px] top-1/2 h-3.5 w-3.5 -translate-y-1/2 stroke-[3] text-[#14132B]"
-                aria-hidden
-              />
-            </div>
-          </div>
-
-          <div>
-            <label
-              htmlFor="selRes"
-              className="mb-2 block text-[14px] font-semibold text-[#4A4866]"
-            >
-              Resource
-            </label>
-            <div className="relative">
-              <select
-                id="selRes"
-                value={resourceFilter}
-                onChange={(e) => {
-                  setResourceFilter(e.target.value);
-                  setShowAll(false);
-                }}
-                className="h-[50px] w-full cursor-pointer appearance-none truncate rounded-[12px] border-2 border-[#14132B] bg-white pl-[18px] pr-[46px] text-[16px] font-medium text-[#14132B] outline-none focus-visible:ring-2 focus-visible:ring-[#6C4CF5] min-[521px]:h-[54px]"
-              >
-                {RESOURCE_FILTER_OPTIONS.map((opt) => (
-                  <option key={opt.value || "all"} value={opt.value}>
+                {subOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
                     {opt.label}
                   </option>
                 ))}
@@ -259,11 +307,30 @@ export function HomeExploreSubjects() {
 
         {/* Count Status */}
         <p className="mt-4 text-[14px] text-[#4A4866]" role="status">
-          {isLoading
-            ? "Loading subjects…"
-            : filteredPrograms.length > 0
-              ? `${filteredPrograms.length} subject${filteredPrograms.length === 1 ? "" : "s"}`
-              : "No subject matches"}
+          {isLoading ? (
+            "Loading subjects…"
+          ) : filteredPrograms.length > 0 ? (
+            <>
+              {filteredPrograms.length} subject
+              {filteredPrograms.length === 1 ? "" : "s"}
+              {scopeParts ? (
+                <>
+                  {" "}
+                  in <b className="font-bold text-[#14132B]">{scopeParts}</b>
+                </>
+              ) : null}
+            </>
+          ) : (
+            <>
+              No subject matches
+              {scopeParts ? (
+                <>
+                  {" "}
+                  in <b className="font-bold text-[#14132B]">{scopeParts}</b>
+                </>
+              ) : null}
+            </>
+          )}
           {hasFilter ? (
             <>
               {". "}
@@ -312,7 +379,7 @@ export function HomeExploreSubjects() {
                     Regular course
                   </span>
                   <span className="text-[13px] font-semibold leading-[1.4] text-white/95">
-                    {item.catName} · {item.subName}
+                    {item.catName} · {item.syllabus}
                   </span>
                   <h3 className="m-0 overflow-wrap-anywhere text-[20px] font-bold leading-[1.25] tracking-[-0.02em] text-white min-[1061px]:max-[1200px]:text-[18px] min-[1600px]:text-[22px]">
                     {item.progName}
@@ -334,7 +401,7 @@ export function HomeExploreSubjects() {
                         Full access
                       </small>
                       <div className="text-[22px] font-bold leading-[1.2] tracking-[-0.02em] text-[#14132B] tabular-nums">
-                        {item.resourceTypes.size || 4} modules
+                        {item.resourceCount || 4} modules
                       </div>
                     </div>
                     <span className="inline-flex items-center justify-center rounded-full bg-[#14132B] px-[18px] py-[9px] text-[15px] font-semibold leading-none text-white transition-colors group-hover:bg-[#2a2850]">
