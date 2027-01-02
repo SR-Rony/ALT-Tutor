@@ -67,18 +67,18 @@ export function PublicAuthActions({ mobile = false, onNavigate }: PublicAuthActi
   if (!isAuthenticated || !user) {
     if (mobile) {
       return (
-        <div className="flex flex-col gap-2.5 pt-1">
+        <div className="flex gap-2.5">
           <Link
             href={ROUTES.auth.login}
             onClick={onNavigate}
-            className="flex items-center justify-center rounded-full border-2 border-[#14132B] bg-white px-[18px] py-2.5 text-[15px] font-semibold text-[#14132B] transition-colors hover:text-[#6C4CF5]"
+            className="flex flex-1 items-center justify-center rounded-full border-2 border-[#14132B] bg-white px-[18px] py-[11px] text-center text-[16px] font-semibold leading-none text-[#14132B] transition-colors hover:text-[#6C4CF5]"
           >
             Log In
           </Link>
           <Link
             href={ROUTES.auth.register}
             onClick={onNavigate}
-            className="flex items-center justify-center rounded-full bg-[#14132B] px-5 py-3 text-[15px] font-bold text-white transition-colors hover:bg-[#2a2850]"
+            className="flex flex-1 items-center justify-center rounded-full bg-[#14132B] px-5 py-[13px] text-center text-[16px] font-bold leading-none text-white transition-colors hover:bg-[#2a2850]"
           >
             Sign Up
           </Link>
@@ -87,16 +87,16 @@ export function PublicAuthActions({ mobile = false, onNavigate }: PublicAuthActi
     }
 
     return (
-      <div className="hidden items-center gap-2.5 sm:flex">
+      <div className="hidden items-center gap-2.5 lg:flex">
         <Link
           href={ROUTES.auth.login}
-          className="rounded-full border-2 border-[#14132B] bg-white px-[18px] py-[9px] text-[15px] font-semibold leading-none text-[#14132B] transition-colors hover:text-[#6C4CF5]"
+          className="rounded-full border-2 border-[#14132B] bg-white px-3.5 py-[11px] text-[16px] font-semibold leading-none text-[#14132B] transition-colors hover:text-[#6C4CF5] xl:px-[18px]"
         >
           Log In
         </Link>
         <Link
           href={ROUTES.auth.register}
-          className="rounded-full bg-[#14132B] px-5 py-[11px] text-[15px] font-bold leading-none text-white transition-colors hover:bg-[#2a2850]"
+          className="rounded-full bg-[#14132B] px-3.5 py-[13px] text-[16px] font-bold leading-none text-white transition-colors hover:bg-[#2a2850] xl:px-5"
         >
           Sign Up
         </Link>

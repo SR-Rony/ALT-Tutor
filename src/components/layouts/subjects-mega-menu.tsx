@@ -478,7 +478,7 @@ export function SubjectsMegaMenu({
       >
         <span
           className={cn(
-            "relative inline-flex items-center gap-1 text-[15px] font-semibold transition-colors duration-150",
+            "relative inline-flex items-center gap-1 whitespace-nowrap text-[16px] font-semibold leading-normal transition-colors duration-150",
             open || active ? "text-[#6C4CF5]" : "text-[#14132B] hover:text-[#6C4CF5]"
           )}
         >
@@ -540,20 +540,17 @@ export function SubjectsMobileMenu({
   }, [subjects, subjectId]);
 
   return (
-    <div className="overflow-hidden rounded-xl border border-border/70 bg-card">
+    <div className="overflow-hidden bg-white">
       <button
         type="button"
         className={cn(
-          "flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3.5 text-left text-base font-medium transition-colors duration-200",
-          active ? "bg-blue-50 font-semibold text-[#1D4ED8]" : "text-slate-700 hover:bg-slate-50 hover:text-[#1D4ED8]"
+          "flex w-full cursor-pointer items-center justify-between gap-3 px-1 py-3.5 text-left text-[16px] font-semibold transition-colors duration-150",
+          active ? "text-[#D93A2E]" : "text-[#14132B] hover:text-[#6C4CF5]"
         )}
         aria-expanded={expanded}
         onClick={() => setExpanded((value) => !value)}
       >
-        <span className="flex items-center gap-3">
-          <BookOpen className="h-5 w-5 shrink-0" aria-hidden />
-          Subjects
-        </span>
+        <span>Regular Courses</span>
         <ChevronDown
           className={cn("h-4 w-4 shrink-0 transition-transform duration-200", expanded && "rotate-180")}
           aria-hidden
