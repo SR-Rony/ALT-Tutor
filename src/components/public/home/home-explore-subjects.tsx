@@ -2,208 +2,162 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import {
-  ArrowRight,
-  BookOpen,
-  ChevronDown,
-  ClipboardList,
-  FileText,
-  HelpCircle,
-} from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { ROUTES } from "@/constants";
-import {
-  useKeyConceptLessons,
-  usePastPaperArchive,
-  usePracticeExamTemplates,
-  useQbProgram,
-  useSubjectsMenu,
-} from "@/hooks";
+import { useSubjectsMenu } from "@/hooks";
 import { cn } from "@/utils";
 
-type ResourceTab = "key-concepts" | "questionbank" | "past-papers" | "practice-exams";
+type FlatProgram = {
+  id: string;
+  catId: string;
+  catName: string;
+  subId: string;
+  subName: string;
+  progName: string;
+  progSlug: string;
+  href: string;
+  resourceTypes: Set<string>;
+};
 
-const RESOURCE_CARDS: Array<{
-  id: ResourceTab;
-  title: string;
-  desc: string;
-  border: string;
-  tint: string;
-  lightInk?: boolean;
-  icon: typeof BookOpen;
-}> = [
-  {
-    id: "key-concepts",
-    title: "Key Concepts",
-    desc: "Video lessons, PDFs & chapter notes",
-    border: "#FF5A4E",
-    tint: "#FFE9E7",
-    icon: BookOpen,
-  },
-  {
-    id: "questionbank",
-    title: "Question Bank",
-    desc: "Topical practice questions & mark schemes",
-    border: "#6C4CF5",
-    tint: "#EEEAFE",
-    lightInk: true,
-    icon: HelpCircle,
-  },
-  {
-    id: "past-papers",
-    title: "Past Papers",
-    desc: "Official past exam papers by year & session",
-    border: "#00A88F",
-    tint: "#DDF5F0",
-    lightInk: true,
-    icon: FileText,
-  },
-  {
-    id: "practice-exams",
-    title: "Practice Exams",
-    desc: "Topical, chapter-wise & full mock tests",
-    border: "#FFB020",
-    tint: "#FFF3D9",
-    icon: ClipboardList,
-  },
-];
+const ROW_COUNT = 4;
+
+const RESOURCE_FILTER_OPTIONS = [
+  { value: "", label: "All resources" },
+  { value: "KEY_CONCEPTS", label: "Key concepts" },
+  { value: "QUESTIONBANK", label: "Question bank" },
+  { value: "PAST_PAPERS", label: "Past papers" },
+  { value: "PRACTICE_EXAMS", label: "Practice exams" },
+] as const;
 
 export function HomeExploreSubjects() {
-  const { data: menu = [] } = useSubjectsMenu();
+  const { data: menu = [], isLoading } = useSubjectsMenu();
 
   const [catId, setCatId] = useState("");
   const [subId, setSubId] = useState("");
   const [progId, setProgId] = useState("");
-  const [activeRes, setActiveRes] = useState<ResourceTab>("key-concepts");
+  const [resourceFilter, setResourceFilter] = useState("");
+  const [showAll, setShowAll] = useState(false);
 
-  const effectiveCatId = catId || menu[0]?.id || "";
-  const activeCat = useMemo(
-    () => menu.find((c) => c.id === effectiveCatId) ?? menu[0],
-    [menu, effectiveCatId]
-  );
+  const allPrograms = useMemo<FlatProgram[]>(() => {
+    const list: FlatProgram[] = [];
+    for (const cat of menu) {
+      for (const sub of cat.subjects) {
+        for (const prog of sub.programs) {
+          const types = new Set(
+            (prog.resources ?? []).map((r) => String(r.resourceType).toUpperCase())
+          );
+          list.push({
+            id: prog.id,
+            catId: cat.id,
+            catName: cat.name,
+            subId: sub.id,
+            subName: sub.name,
+            progName: prog.name,
+            progSlug: prog.slug,
+            href: ROUTES.subjectQuestionbank(prog.slug),
+            resourceTypes: types,
+          });
+        }
+      }
+    }
+    return list;
+  }, [menu]);
 
-  const subjects = useMemo(() => activeCat?.subjects ?? [], [activeCat]);
-  const effectiveSubId = subId || subjects[0]?.id || "";
-  const activeSub = useMemo(
-    () => subjects.find((s) => s.id === effectiveSubId) ?? subjects[0],
-    [subjects, effectiveSubId]
-  );
+  const classOptions = useMemo(() => {
+    const cats = catId ? menu.filter((c) => c.id === catId) : menu;
+    return cats.flatMap((c) => c.subjects);
+  }, [menu, catId]);
 
-  const programs = useMemo(() => activeSub?.programs ?? [], [activeSub]);
-  const effectiveProgId = progId || programs[0]?.id || "";
-  const activeProg = useMemo(
-    () => programs.find((p) => p.id === effectiveProgId) ?? programs[0],
-    [programs, effectiveProgId]
-  );
+  const programOptions = useMemo(() => {
+    return allPrograms.filter((p) => {
+      if (catId && p.catId !== catId) return false;
+      if (subId && p.subId !== subId) return false;
+      return true;
+    });
+  }, [allPrograms, catId, subId]);
 
-  const programSlug = activeProg?.slug ?? "";
+  const filteredPrograms = useMemo(() => {
+    return allPrograms.filter((p) => {
+      if (catId && p.catId !== catId) return false;
+      if (subId && p.subId !== subId) return false;
+      if (progId && p.id !== progId) return false;
+      if (resourceFilter && !p.resourceTypes.has(resourceFilter)) return false;
+      return true;
+    });
+  }, [allPrograms, catId, subId, progId, resourceFilter]);
 
-  const { data: kcData } = useKeyConceptLessons(programSlug);
-  const { data: qbData } = useQbProgram(programSlug);
-  const { data: ppData } = usePastPaperArchive(programSlug);
-  const { data: peData } = usePracticeExamTemplates(programSlug);
+  const hasFilter = Boolean(catId || subId || progId || resourceFilter);
+  const oneRowMode = !showAll && !hasFilter;
+  const visiblePrograms = useMemo(() => {
+    if (showAll) return filteredPrograms;
+    if (oneRowMode) return filteredPrograms.slice(0, ROW_COUNT);
+    return filteredPrograms.slice(0, 8);
+  }, [filteredPrograms, showAll, oneRowMode]);
 
-  const kcCount = kcData?.lessons?.length ?? 0;
-  const qbCount = useMemo(
-    () =>
-      (qbData?.qbTopics ?? []).reduce(
-        (sum, t) =>
-          sum + t.subtopics.reduce((s2, st) => s2 + (st._count?.questions ?? 0), 0),
-        0
-      ),
-    [qbData]
-  );
-  const ppCount =
-    ppData?.papers?.length ??
-    ppData?.years?.reduce((sum, y) => sum + y.papers.length, 0) ??
-    0;
-  const peCount = peData?.templates?.length ?? 0;
-
-  const counts: Record<ResourceTab, number> = {
-    "key-concepts": kcCount,
-    questionbank: qbCount,
-    "past-papers": ppCount,
-    "practice-exams": peCount,
-  };
-
-  const activeCard = RESOURCE_CARDS.find((c) => c.id === activeRes) ?? RESOURCE_CARDS[0]!;
-
-  const resourceHref = (tab: ResourceTab) => {
-    if (!programSlug) return ROUTES.courses;
-    return ROUTES.subjectResource(programSlug, tab);
+  const resetFilters = () => {
+    setCatId("");
+    setSubId("");
+    setProgId("");
+    setResourceFilter("");
+    setShowAll(false);
   };
 
   return (
-    <section id="curricula" className="bg-white py-16 md:py-20">
-      <div className="mx-auto max-w-[1280px] px-6">
-        {/* Header */}
-        <div className="flex flex-wrap items-end justify-between gap-6">
-          <div>
-            <p className="mb-1.5 flex flex-wrap items-center gap-2.5 text-base font-bold text-[#D93A2E]">
-              <span>{activeCat?.name ?? "Curriculum"}</span>
-              {activeSub ? (
-                <span className="rounded-full bg-[#F3F1FB] px-2.5 py-0.5 text-xs font-bold text-[#14132B]">
-                  {activeSub.name}
-                </span>
-              ) : null}
+    <section
+      id="curricula"
+      className="scroll-mt-[72px] bg-white py-11 sm:py-14 lg:scroll-mt-[84px]"
+    >
+      <div className="mx-auto max-w-[1280px] px-4 sm:px-6 2xl:max-w-[1440px] min-[2000px]:max-w-[1680px]">
+        {/* Section Heading */}
+        <div className="mb-6">
+          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+            <p className="m-0 flex items-center gap-2 text-[clamp(24px,4vw,36px)] font-bold leading-[1.1] tracking-[-0.03em] text-[#6C4CF5]">
+              <span className="inline-grid h-[0.92em] w-[0.92em] shrink-0" aria-hidden>
+                <svg viewBox="0 0 24 24" fill="currentColor" className="h-full w-full">
+                  <path d="M11.2 6.3C9.1 4.9 6.2 4.3 2.5 4.3a1 1 0 0 0-1 1v12.4a1 1 0 0 0 1 1c3.7 0 6.6.5 8.7 1.9zM12.8 6.3c2.1-1.4 5-2 8.7-2a1 1 0 0 1 1 1v12.4a1 1 0 0 1-1 1c-3.7 0-6.6.5-8.7 1.9z" />
+                </svg>
+              </span>
+              Regular Courses
             </p>
-            <h2 className="text-[clamp(40px,5.5vw,68px)] font-extrabold leading-none tracking-[-0.025em] text-[#14132B]">
-              {activeProg?.name ?? activeSub?.name ?? "Explore Subjects"}
+            <h2 className="text-[clamp(24px,4vw,36px)] font-bold leading-[1.1] tracking-[-0.03em] text-[#14132B]">
+              Choose your subject
             </h2>
-            <p className="mt-2.5 text-base text-[#4A4866]">
-              Pick a curriculum, subject and program below to jump straight into study resources.
-            </p>
           </div>
-
-          {programSlug ? (
-            <div className="flex flex-wrap items-center gap-3 rounded-[22px] bg-[#F3F1FB] p-2.5 pl-4">
-              <div>
-                <div className="text-lg font-extrabold leading-tight text-[#14132B]">
-                  {activeProg?.name}
-                </div>
-                <small className="block text-xs font-semibold text-[#5E5C78]">
-                  All 4 study resources available
-                </small>
-              </div>
-              <Link
-                href={resourceHref(activeRes)}
-                className="inline-flex items-center gap-2 rounded-full bg-[#14132B] px-5 py-3 text-sm font-bold text-white no-underline transition hover:bg-[#2a2850]"
-              >
-                Open {activeCard.title}
-                <ArrowRight className="h-4 w-4" aria-hidden />
-              </Link>
-            </div>
-          ) : null}
+          <p className="mt-2.5 text-[16px] text-[#4A4866]">
+            Open a subject for its key concepts, question bank, past papers and practice exams.
+          </p>
         </div>
 
-        {/* 3 Pickers */}
-        <div className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-3">
+        {/* 4 Pickers */}
+        <div className="grid grid-cols-1 gap-4 min-[521px]:grid-cols-2 min-[1001px]:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.3fr)]">
           <div>
             <label
-              htmlFor="homeCurSelect"
-              className="mb-2 block text-sm font-semibold text-[#4A4866]"
+              htmlFor="selCur"
+              className="mb-2 block text-[14px] font-semibold text-[#4A4866]"
             >
               Curriculum
             </label>
             <div className="relative">
               <select
-                id="homeCurSelect"
-                value={effectiveCatId}
+                id="selCur"
+                value={catId}
                 onChange={(e) => {
                   setCatId(e.target.value);
                   setSubId("");
                   setProgId("");
+                  setShowAll(false);
                 }}
-                className="h-[54px] w-full cursor-pointer appearance-none rounded-[12px] border-2 border-[#14132B] bg-white pl-[18px] pr-11 text-[17px] font-semibold text-[#14132B] outline-none focus:ring-2 focus:ring-[#6C4CF5]/30"
+                className="h-[50px] w-full cursor-pointer appearance-none truncate rounded-[12px] border-2 border-[#14132B] bg-white pl-[18px] pr-[46px] text-[16px] font-medium text-[#14132B] outline-none focus-visible:ring-2 focus-visible:ring-[#6C4CF5] min-[521px]:h-[54px]"
               >
-                {menu.length === 0 ? <option value="">Loading curricula…</option> : null}
-                {menu.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
+                <option value="">All curricula</option>
+                {menu.map((cat) => (
+                  <option key={cat.id} value={cat.id}>
+                    {cat.name}
                   </option>
                 ))}
               </select>
               <ChevronDown
-                className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 stroke-[3] text-[#14132B]"
+                className="pointer-events-none absolute right-[18px] top-1/2 h-3.5 w-3.5 -translate-y-1/2 stroke-[3] text-[#14132B]"
                 aria-hidden
               />
             </div>
@@ -211,29 +165,62 @@ export function HomeExploreSubjects() {
 
           <div>
             <label
-              htmlFor="homeSubSelect"
-              className="mb-2 block text-sm font-semibold text-[#4A4866]"
+              htmlFor="selCls"
+              className="mb-2 block text-[14px] font-semibold text-[#4A4866]"
+            >
+              Class / Level
+            </label>
+            <div className="relative">
+              <select
+                id="selCls"
+                value={subId}
+                onChange={(e) => {
+                  setSubId(e.target.value);
+                  setProgId("");
+                  setShowAll(false);
+                }}
+                className="h-[50px] w-full cursor-pointer appearance-none truncate rounded-[12px] border-2 border-[#14132B] bg-white pl-[18px] pr-[46px] text-[16px] font-medium text-[#14132B] outline-none focus-visible:ring-2 focus-visible:ring-[#6C4CF5] min-[521px]:h-[54px]"
+              >
+                <option value="">All classes</option>
+                {classOptions.map((sub) => (
+                  <option key={sub.id} value={sub.id}>
+                    {sub.name}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                className="pointer-events-none absolute right-[18px] top-1/2 h-3.5 w-3.5 -translate-y-1/2 stroke-[3] text-[#14132B]"
+                aria-hidden
+              />
+            </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor="selSub"
+              className="mb-2 block text-[14px] font-semibold text-[#4A4866]"
             >
               Subject
             </label>
             <div className="relative">
               <select
-                id="homeSubSelect"
-                value={effectiveSubId}
+                id="selSub"
+                value={progId}
                 onChange={(e) => {
-                  setSubId(e.target.value);
-                  setProgId("");
+                  setProgId(e.target.value);
+                  setShowAll(false);
                 }}
-                className="h-[54px] w-full cursor-pointer appearance-none rounded-[12px] border-2 border-[#14132B] bg-white pl-[18px] pr-11 text-[17px] font-semibold text-[#14132B] outline-none focus:ring-2 focus:ring-[#6C4CF5]/30"
+                className="h-[50px] w-full cursor-pointer appearance-none truncate rounded-[12px] border-2 border-[#14132B] bg-white pl-[18px] pr-[46px] text-[16px] font-medium text-[#14132B] outline-none focus-visible:ring-2 focus-visible:ring-[#6C4CF5] min-[521px]:h-[54px]"
               >
-                {subjects.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
+                <option value="">All subjects</option>
+                {programOptions.map((prog) => (
+                  <option key={prog.id} value={prog.id}>
+                    {prog.progName}
                   </option>
                 ))}
               </select>
               <ChevronDown
-                className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 stroke-[3] text-[#14132B]"
+                className="pointer-events-none absolute right-[18px] top-1/2 h-3.5 w-3.5 -translate-y-1/2 stroke-[3] text-[#14132B]"
                 aria-hidden
               />
             </div>
@@ -241,109 +228,150 @@ export function HomeExploreSubjects() {
 
           <div>
             <label
-              htmlFor="homeProgSelect"
-              className="mb-2 block text-sm font-semibold text-[#4A4866]"
+              htmlFor="selRes"
+              className="mb-2 block text-[14px] font-semibold text-[#4A4866]"
             >
-              Level / Program
+              Resource
             </label>
             <div className="relative">
               <select
-                id="homeProgSelect"
-                value={effectiveProgId}
-                onChange={(e) => setProgId(e.target.value)}
-                className="h-[54px] w-full cursor-pointer appearance-none rounded-[12px] border-2 border-[#14132B] bg-white pl-[18px] pr-11 text-[17px] font-semibold text-[#14132B] outline-none focus:ring-2 focus:ring-[#6C4CF5]/30"
+                id="selRes"
+                value={resourceFilter}
+                onChange={(e) => {
+                  setResourceFilter(e.target.value);
+                  setShowAll(false);
+                }}
+                className="h-[50px] w-full cursor-pointer appearance-none truncate rounded-[12px] border-2 border-[#14132B] bg-white pl-[18px] pr-[46px] text-[16px] font-medium text-[#14132B] outline-none focus-visible:ring-2 focus-visible:ring-[#6C4CF5] min-[521px]:h-[54px]"
               >
-                {programs.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
+                {RESOURCE_FILTER_OPTIONS.map((opt) => (
+                  <option key={opt.value || "all"} value={opt.value}>
+                    {opt.label}
                   </option>
                 ))}
               </select>
               <ChevronDown
-                className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 stroke-[3] text-[#14132B]"
+                className="pointer-events-none absolute right-[18px] top-1/2 h-3.5 w-3.5 -translate-y-1/2 stroke-[3] text-[#14132B]"
                 aria-hidden
               />
             </div>
           </div>
         </div>
 
-        {/* 4 Resource Cards */}
-        <div
-          role="tablist"
-          aria-label="Study resources"
-          className="mt-7 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
-        >
-          {RESOURCE_CARDS.map((card) => {
-            const Icon = card.icon;
-            const selected = activeRes === card.id;
-            const count = counts[card.id];
-            return (
+        {/* Count Status */}
+        <p className="mt-4 text-[14px] text-[#4A4866]" role="status">
+          {isLoading
+            ? "Loading subjects…"
+            : filteredPrograms.length > 0
+              ? `${filteredPrograms.length} subject${filteredPrograms.length === 1 ? "" : "s"}`
+              : "No subject matches"}
+          {hasFilter ? (
+            <>
+              {". "}
               <button
-                key={card.id}
                 type="button"
-                role="tab"
-                aria-selected={selected}
-                onClick={() => setActiveRes(card.id)}
-                style={{
-                  backgroundColor: selected ? card.border : card.tint,
-                  borderColor: selected ? "#14132B" : card.border,
-                }}
+                onClick={resetFilters}
+                className="cursor-pointer font-semibold text-[#4B2FCF] underline underline-offset-2 hover:text-[#6C4CF5]"
+              >
+                Show all subjects
+              </button>
+            </>
+          ) : null}
+        </p>
+
+        {/* Subject Cards Grid */}
+        {isLoading ? (
+          <div className="mt-4 grid grid-cols-1 gap-4 min-[601px]:grid-cols-2 min-[1061px]:grid-cols-4 xl:gap-6">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div
+                key={i}
+                className="h-[290px] animate-pulse rounded-[24px] border-2 border-[#ECEAF5] bg-[#F3F1FB]"
+              />
+            ))}
+          </div>
+        ) : visiblePrograms.length > 0 ? (
+          <div
+            className={cn(
+              "mt-4 grid gap-4 xl:gap-6",
+              oneRowMode
+                ? "max-[1060px]:-mx-4 max-[1060px]:auto-cols-[min(300px,86vw)] max-[1060px]:grid-flow-col max-[1060px]:snap-x max-[1060px]:snap-proximity max-[1060px]:overflow-x-auto max-[1060px]:px-4 max-[1060px]:pb-3 max-[1060px]:pt-1.5 sm:max-[1060px]:-mx-6 sm:max-[1060px]:px-6 min-[1061px]:grid-cols-4 min-[1061px]:auto-rows-fr"
+                : "grid-cols-1 min-[601px]:grid-cols-2 min-[1061px]:grid-cols-4 min-[1061px]:auto-rows-fr"
+            )}
+          >
+            {visiblePrograms.map((item) => (
+              <Link
+                key={item.id}
+                href={item.href}
                 className={cn(
-                  "relative flex min-h-[172px] cursor-pointer flex-col justify-start rounded-[20px] border-[3px] p-6 text-left transition duration-150 hover:-translate-y-0.5",
-                  selected && "-translate-y-0.5 shadow-[0_7px_0_#14132B]",
-                  selected && card.lightInk ? "text-white" : "text-[#14132B]"
+                  "group flex flex-col overflow-hidden rounded-[24px] border-2 border-[#14132B] bg-white text-[#14132B] no-underline transition duration-150 hover:-translate-y-[3px] hover:shadow-[0_5px_0_#14132B]",
+                  oneRowMode && "max-[1060px]:snap-start"
                 )}
               >
-                <span className="absolute left-5 top-5">
-                  <Icon className="h-7 w-7" aria-hidden />
-                </span>
-                <span className="absolute right-5 top-3 text-[48px] font-extrabold leading-none">
-                  {count}
-                </span>
-                <h3 className="mt-14 text-[24px] font-extrabold leading-tight">
-                  {card.title}
-                </h3>
-                <p
-                  className={cn(
-                    "mt-1.5 text-sm font-medium",
-                    selected && card.lightInk ? "text-white/90" : "text-[#4A4866]"
-                  )}
-                >
-                  {card.desc}
-                </p>
-              </button>
-            );
-          })}
-        </div>
+                {/* Card Header */}
+                <div className="flex min-h-[136px] flex-col items-start gap-1 border-b-2 border-[#14132B] bg-gradient-to-br from-[#7557F7] to-[#4528C4] px-4 py-3.5 text-white min-[601px]:min-h-[142px] xl:px-5 min-[1600px]:min-h-[147px]">
+                  <span className="mb-[3px] rounded-full bg-white px-2.5 py-0.5 text-[13px] font-bold text-[#14132B]">
+                    Regular course
+                  </span>
+                  <span className="text-[13px] font-semibold leading-[1.4] text-white/95">
+                    {item.catName} · {item.subName}
+                  </span>
+                  <h3 className="m-0 overflow-wrap-anywhere text-[20px] font-bold leading-[1.25] tracking-[-0.02em] text-white min-[1061px]:max-[1200px]:text-[18px] min-[1600px]:text-[22px]">
+                    {item.progName}
+                  </h3>
+                </div>
 
-        {/* Active Panel Preview */}
-        <div
-          role="tabpanel"
-          style={{
-            borderTopColor: activeCard.border,
-            backgroundColor: activeCard.tint,
-          }}
-          className="mt-8 rounded-[30px] border-t-[10px] p-6 sm:p-9"
-        >
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <h3 className="text-[clamp(26px,3vw,36px)] font-extrabold text-[#14132B]">
-                {activeCard.title} — {activeProg?.name ?? "Subject"}
-              </h3>
-              <p className="mt-1 text-base text-[#4A4866]">
-                {counts[activeRes]} item{counts[activeRes] === 1 ? "" : "s"} ready in{" "}
-                {activeProg?.name ?? "this program"}.
-              </p>
-            </div>
-            <Link
-              href={resourceHref(activeRes)}
-              className="inline-flex items-center gap-2 rounded-full border-2 border-[#14132B] bg-[#14132B] px-5 py-2.5 text-sm font-bold text-white no-underline transition hover:bg-[#2a2850]"
-            >
-              Open {activeCard.title}
-              <ArrowRight className="h-4 w-4" aria-hidden />
-            </Link>
+                {/* Card Body */}
+                <div className="flex flex-1 flex-col gap-2.5 px-4 pb-3.5 pt-3 xl:px-5 xl:pb-4 xl:pt-3.5">
+                  <ul className="m-0 grid list-none grid-cols-2 justify-between gap-x-2 gap-y-1.5 p-0 text-[13px] text-[#4A4866] xl:text-[14px]">
+                    <li>✓ Key concepts</li>
+                    <li>✓ Question bank</li>
+                    <li>✓ Past papers</li>
+                    <li>✓ Practice exams</li>
+                  </ul>
+
+                  <div className="mt-auto flex flex-wrap items-end justify-between gap-2.5 border-t border-[#ECEAF5] pt-2.5">
+                    <div>
+                      <small className="block text-[13px] text-[#4A4866]">
+                        Full access
+                      </small>
+                      <div className="text-[22px] font-bold leading-[1.2] tracking-[-0.02em] text-[#14132B] tabular-nums">
+                        {item.resourceTypes.size || 4} modules
+                      </div>
+                    </div>
+                    <span className="inline-flex items-center justify-center rounded-full bg-[#14132B] px-[18px] py-[9px] text-[15px] font-semibold leading-none text-white transition-colors group-hover:bg-[#2a2850]">
+                      Open
+                    </span>
+                  </div>
+                </div>
+              </Link>
+            ))}
           </div>
-        </div>
+        ) : (
+          <div className="mt-4 rounded-[24px] border-2 border-dashed border-[#D5D2E6] bg-[#F3F1FB]/50 p-8 text-center">
+            <p className="text-[16px] font-semibold text-[#4A4866]">
+              No subjects matched your selected filters.
+            </p>
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="mt-3 inline-flex cursor-pointer items-center justify-center rounded-full border-2 border-[#14132B] bg-white px-5 py-2 text-[14px] font-semibold text-[#14132B] hover:bg-[#F3F1FB]"
+            >
+              Reset filters
+            </button>
+          </div>
+        )}
+
+        {/* Show All Button */}
+        {!showAll && filteredPrograms.length > visiblePrograms.length ? (
+          <div className="mt-5 text-center">
+            <button
+              type="button"
+              onClick={() => setShowAll(true)}
+              className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full border-2 border-[#14132B] bg-white px-6 text-[15px] font-semibold text-[#14132B] transition-colors hover:bg-[#F3F1FB]"
+            >
+              Show all {filteredPrograms.length} subjects
+            </button>
+          </div>
+        ) : null}
       </div>
     </section>
   );
